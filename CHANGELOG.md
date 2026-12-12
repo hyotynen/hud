@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.1.0 — 2026-12-12
+
+Initial public release.
+
+### Added
+- Fullscreen browser HUD with speed gauge and large speed readout.
+- OpenStreetMap speed-limit lookup with winter/seasonal handling.
+- Speed-limit warning with configurable margin.
+- Speed-camera alerts with direction and traffic-side filtering.
+- Warning and prohibition sign display with priority handling.
+- Live minimap with north-up and heading-up modes.
+- Camera markers and current-way highlighting.
+- Weather, clock, brightness, colour, font, and speed-size settings.
+- Metric and imperial units, including unit-aware warning margins.
+- Local GPS trace recording, download, and clearing.
+- PWA manifest, icons, and installable fullscreen layout.
+
+### Fixed
+- Speed-limit blink is now based on the displayed rounded speed, so the same displayed number and limit cannot alternate between blinking and not blinking.
+- Warning margins are interpreted in the active display unit (`km/h` or `mph`).
+- Warning, prohibition, and camera signs use a smaller, less obstructive layout.

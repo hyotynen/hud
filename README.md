@@ -1,0 +1,121 @@
+# HUD
+
+**Version 0.1.0**
+
+HUD is a browser-based, installable heads-up display for driving. It combines a large speed readout, OpenStreetMap speed limits, speed-camera and road-sign alerts, and a compact live map in a high-contrast fullscreen interface. It is designed for phones and tablets mounted in a vehicle, but it also runs on a desktop browser.
+
+> **Safety notice:** HUD is an informational aid, not a certified speed-limit or navigation device. Map data can be incomplete or wrong. Always follow posted road signs and local traffic rules.
+
+## Features
+
+### Speed and limits
+- Large, glanceable speed display with a smooth circular gauge.
+- Speed-limit lookup from OpenStreetMap data via Overpass.
+- Seasonal and winter speed-limit support.
+- Metric and imperial units (`km/h` / `mph`).
+- Configurable speed-limit warning margin in the selected display unit.
+- Deterministic over-speed blink: the same displayed speed and limit always produce the same warning state.
+- Optional three-digit speed layout.
+
+### Cameras and road signs
+- Speed-camera alerts with distance and direction awareness.
+- Tagged and untagged camera handling.
+- Automatic left/right-hand traffic camera filtering using embedded region polygons.
+- Manual driving-side override.
+- Warning signs and prohibition signs rendered as images.
+- Sign direction handling for forward/backward and affected-traffic tagging.
+- Priority ordering when multiple signs are active.
+
+### Map and driving view
+- Minimal live minimap with current road and vehicle position.
+- North-up and heading-up map modes.
+- Current-way highlighting with road-edge extensions.
+- Camera markers on the minimap using the same visual language as camera alerts.
+- Upright camera icons in heading-up mode.
+- High-contrast, distraction-reduced layout for landscape and portrait screens.
+
+### Instrument panel
+- 12-hour and 24-hour clock.
+- Optional weather display using Open-Meteo.
+- Temperature unit selection.
+- Adjustable brightness, accent colour, speed font, and speed size.
+- Wake-lock support where the browser allows it.
+- Fullscreen/PWA presentation with landscape preference.
+- Settings are stored locally in the browser.
+
+### Privacy and diagnostics
+- No analytics, accounts, or telemetry.
+- GPS trace recording is local-only and can be downloaded or cleared from Settings.
+- Network requests are limited to map, sign, camera, and weather data providers.
+- Approximate coordinates are sent to those providers when data is requested.
+
+## Browser requirements
+
+- A modern browser with JavaScript, SVG, and CSS container-query support.
+- Geolocation requires HTTPS or `localhost`.
+- Wake lock, fullscreen, and PWA installation depend on browser and platform support.
+- Chrome/Edge, Safari, and recent Firefox releases are the primary targets.
+
+## Run locally
+
+The app is static HTML, CSS, JavaScript, images, and fonts. No build step or package installation is required.
+
+```bash
+python3 -m http.server 8080
+```
+
+Open `http://localhost:8080/`. For geolocation on a phone, serve the app over HTTPS.
+
+## Install as an app
+
+1. Serve the files over HTTPS.
+2. Open the app in a supported mobile browser.
+3. Use the browser's **Add to Home Screen** / **Install app** action.
+4. Launch from the home screen to use the fullscreen HUD layout.
+
+The manifest uses relative URLs, so the app can be hosted at a domain root or in a subdirectory.
+
+## Project structure
+
+```text
+.
+├── index.html              # HUD application
+├── settings.html           # Settings and trace export
+├── warnings.html           # Road-sign reference sheet
+├── manifest.json           # PWA manifest
+├── manifest.webmanifest    # Duplicate/legacy manifest
+├── fonts/                  # Local WOFF2 fonts and OFL licenses
+├── signs/                  # Warning, prohibition, and camera sign assets
+├── icon-*.png              # App icons
+├── apple-touch-icon*.png   # Apple touch icons
+├── VERSION                 # Release version
+├── CHANGELOG.md
+├── RELEASE_NOTES.md
+└── THIRD_PARTY_NOTICES.md
+```
+
+## Data sources
+
+- **Map, speed-limit, road, and camera data:** OpenStreetMap contributors, queried through public Overpass API endpoints.
+- **Weather:** Open-Meteo.
+- **Left/right-hand traffic polygons:** derived from Natural Earth data.
+- **Road-sign artwork:** Väylävirasto / Finnish Transport Infrastructure Agency, released under CC0.
+- **Fonts:** Orbitron, Archivo Black, Fredoka, Lora, Inter, Space Grotesk, and JetBrains Mono under the SIL Open Font License.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence details.
+
+## Limitations
+
+- OpenStreetMap coverage and tagging quality vary by region.
+- Public Overpass endpoints can be slow, rate-limited, or unavailable.
+- Camera and sign data is advisory and may not reflect temporary or newly installed signs.
+- Weather is informational and may lag real conditions.
+- This release has no guarantee of fitness for navigation, legal, or safety-critical use.
+
+## Versioning
+
+Release version: **0.1.0** (`VERSION`).
+
+## Licence
+
+No licence is declared for the application source code in this release. Third-party assets remain under their respective licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

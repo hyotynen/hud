@@ -1,0 +1,8 @@
+.DS_Store
+*.swp
+*.log
+.env
+.env.*
+hud-trace-*.json
+*.trace.json
+node_modules/

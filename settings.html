@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HUD">
+<meta name="theme-color" content="#000000">
+<title>HUD – Settings</title>
+<link rel="manifest" href="manifest.json?v=11">
+<link rel="icon" href="icon-192-v4.png?v=10">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v4.png?v=10">
+  <link rel="apple-touch-icon-precomposed" sizes="180x180" href="apple-touch-icon-v4.png?v=10">
+<style>
+  @font-face { font-family: "Orbitron"; src: url("fonts/orbitron-700-latin.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Archivo Black"; src: url("fonts/archivo-black-400-latin.woff2") format("woff2"); font-style: normal; font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: "Fredoka"; src: url("fonts/fredoka-700-latin.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Lora"; src: url("fonts/lora-700-latin.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+  :root { --hud-color: #00ff66; --hud-color-soft: #00ff6633; }
+  html, body {
+    margin: 0; min-height: 100%; min-height: 100dvh; background: #000; color: var(--hud-color);
+    overscroll-behavior: none; -webkit-touch-callout: none;
+    font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    overflow-x: hidden; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    max-width: 520px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 18px);
+  }
+  h1 { margin: 0 0 12px; font-size: 26px; }
+  h2 { margin: 22px 0 4px; font-size: 18px; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; min-height: 48px; border-bottom: 1px solid var(--hud-color-soft); font-size: 17px;
+  }
+  .label { flex: 1; }
+  .value { min-width: 48px; text-align: right; font-size: 15px; opacity: 0.7; }
+  input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--hud-color); }
+  input[type="range"] { width: 40%; accent-color: var(--hud-color); }
+  .fontPreviews { display: flex; gap: 6px; }
+  .fontPreviews button {
+    margin: 0; width: 48px; height: 34px; padding: 0;
+    font-size: 20px; font-weight: 700; line-height: 1;
+    background: #000; color: var(--hud-color);
+    border: 1px solid var(--hud-color-soft); border-radius: 8px;
+  }
+  .fontPreviews button.active { background: var(--hud-color-soft); border-color: var(--hud-color); }
+  .fontPreviews button[data-font="orbitron"] { font-family: "Orbitron", sans-serif; }
+  .fontPreviews button[data-font="archivo"] { font-family: "Archivo Black", sans-serif; }
+  .fontPreviews button[data-font="fredoka"] { font-family: "Fredoka", sans-serif; }
+  .fontPreviews button[data-font="serif"] { font-family: "Lora", serif; }
+  .segmented { display: flex; border: 1px solid var(--hud-color); border-radius: 8px; overflow: hidden; }
+  .segmented.thresholds { width: 160px; flex-wrap: nowrap; justify-content: stretch; }
+  .segmented.thresholds button { flex: 1; padding: 0; font-size: 16px; }
+  .segmented.disabled { opacity: 0.35; pointer-events: none; }
+  .segmented button { margin: 0; height: 32px; padding: 0 12px; font-size: 16px; border: 0; border-radius: 0; }
+  #sizeButtons { width: 160px; }
+  #sizeButtons button { flex: 1; }
+  #mapModeButtons { width: 200px; }
+  #clockFormatButtons { width: 120px; }
+  #drivingSideButtons { width: 210px; }
+  #drivingSideButtons button { flex: 1; padding: 0 6px; font-size: 14px; }
+  #mapModeButtons button { flex: 1; padding: 0 6px; font-size: 14px; white-space: nowrap; }
+  #winterButtons { width: 210px; }
+  #winterButtons button { flex: 1; padding: 0 6px; font-size: 14px; white-space: nowrap; }
+  #traceButtons { width: 240px; }
+  #traceButtons button { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+  .segmented button.active { background: var(--hud-color); color: #000; }
+  .swatches { display: flex; align-items: center; gap: 8px; }
+  button {
+    margin-top: 18px; padding: 10px 16px; font-size: 16px;
+    background: transparent; color: var(--hud-color);
+    border: 1px solid var(--hud-color); border-radius: 8px;
+  }
+  button:active { background: var(--hud-color-soft); }
+  button.swatch {
+    margin: 0; width: 28px; height: 28px; padding: 0;
+    border: 2px solid transparent; border-radius: 50%;
+  }
+  button.swatch.active { border-color: #fff; }
+  input[type="color"] {
+    width: 30px; height: 30px; padding: 0;
+    border: 1px solid var(--hud-color); border-radius: 50%; background: transparent;
+  }
+  .note { margin-top: 12px; font-size: 13px; opacity: 0.5; }
+  .credit { margin-top: 6px; font-size: 11px; opacity: 0.25; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Settings</h1>
+  <h2>Display</h2>
+  <div class="row">
+    <span class="label">Mirror view</span>
+    <input id="mirrorToggle" type="checkbox" aria-label="Mirror view">
+  </div>
+  <div class="row">
+    <span class="label">Minimap view</span>
+    <div class="segmented" id="mapModeButtons" aria-label="Minimap view">
+      <button type="button" data-map="north">North up</button>
+      <button type="button" data-map="heading">Heading up</button>
+    </div>
+  </div>
+  <h2>Visible entities</h2>
+  <div class="row">
+    <span class="label">Minimap</span>
+    <input id="showMapToggle" type="checkbox" aria-label="Minimap">
+  </div>
+  <div class="row">
+    <span class="label">Speed limit</span>
+    <input id="showLimitToggle" type="checkbox" aria-label="Speed limit">
+  </div>
+  <div class="row">
+    <span class="label">Warnings</span>
+    <input id="showWarningsToggle" type="checkbox" aria-label="Warnings and restrictions">
+  </div>
+  <div class="row">
+    <span class="label">Cameras</span>
+    <input id="showCamerasToggle" type="checkbox" aria-label="Cameras">
+  </div>
+  <div class="row">
+    <span class="label">Clock</span>
+    <input id="showClockToggle" type="checkbox" aria-label="Clock">
+  </div>
+  <div class="row">
+    <span class="label">Weather</span>
+    <input id="showWeatherToggle" type="checkbox" aria-label="Weather">
+  </div>
+  <h2>Units &amp; clock</h2>
+  <div class="row">
+    <span class="label">Speed unit</span>
+    <div class="segmented" id="unitButtons">
+      <button type="button" data-unit="kmh">km/h</button>
+      <button type="button" data-unit="mph">mph</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="label">Temperature unit</span>
+    <div class="segmented" id="tempUnitButtons" aria-label="Temperature unit">
+      <button type="button" data-tempunit="c">°C</button>
+      <button type="button" data-tempunit="f">°F</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="label">Clock format</span>
+    <div class="segmented" id="clockFormatButtons" aria-label="Clock format">
+      <button type="button" data-clockformat="24">24h</button>
+      <button type="button" data-clockformat="12">12h</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="label">Number font</span>
+    <div class="fontPreviews" id="fontButtons">
+      <button type="button" data-font="orbitron" aria-label="Font preview 1">85</button>
+      <button type="button" data-font="archivo" aria-label="Font preview 2">85</button>
+      <button type="button" data-font="fredoka" aria-label="Font preview 3">85</button>
+      <button type="button" data-font="serif" aria-label="Font preview 4">85</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="label">Number size</span>
+    <div class="segmented" id="sizeButtons">
+      <button type="button" data-size="small">S</button>
+      <button type="button" data-size="normal">M</button>
+      <button type="button" data-size="large">L</button>
+      <button type="button" data-size="xlarge">XL</button>
+    </div>
+  </div>
+  <h2>Alerts</h2>
+  <div class="row">
+    <span class="label">Speed cam alert</span>
+    <input id="cameraAlertToggle" type="checkbox" aria-label="Speed cam alert">
+  </div>
+  <div class="row">
+    <span class="label">Speed cam alert margin</span>
+    <div class="segmented thresholds" id="cameraOverButtons" aria-label="Speed cam alert margin">
+      <button type="button" data-over="0">+0</button>
+      <button type="button" data-over="3">+3</button>
+      <button type="button" data-over="5">+5</button>
+      <button type="button" data-over="10">+10</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="label">Speed limit warning</span>
+    <input id="speedBlinkToggle" type="checkbox" aria-label="Speed limit warning">
+  </div>
+  <div class="row">
+    <span class="label">Speed limit margin</span>
+    <div class="segmented thresholds" id="speedBlinkOverButtons" aria-label="Speed limit margin">
+      <button type="button" data-over="0">+0</button>
+      <button type="button" data-over="3">+3</button>
+      <button type="button" data-over="5">+5</button>
+      <button type="button" data-over="10">+10</button>
+    </div>
+  </div>
+  <h2>Driving</h2>
+  <div class="row">
+    <span class="label">Speed limits</span>
+    <div class="segmented" id="winterButtons" aria-label="Speed limits">
+      <button type="button" data-winter="auto">Auto</button>
+      <button type="button" data-winter="summer">Summer</button>
+      <button type="button" data-winter="winter">Winter</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="label">Driving side</span>
+    <div class="segmented" id="drivingSideButtons" aria-label="Driving side">
+      <button type="button" data-drivingside="auto">Auto</button>
+      <button type="button" data-drivingside="right">Right</button>
+      <button type="button" data-drivingside="left">Left</button>
+    </div>
+  </div>
+  <h2>Appearance</h2>
+  <div class="row">
+    <span class="label">Brightness</span>
+    <input id="dimRange" type="range" min="20" max="100" step="5" value="100" aria-label="Brightness">
+    <span class="value" id="dimValue">100 %</span>
+  </div>
+  <div class="row">
+    <span class="label">Accent color</span>
+    <div class="swatches">
+      <button type="button" class="swatch" data-color="#00ff66" aria-label="Green" style="background:#00ff66"></button>
+      <button type="button" class="swatch" data-color="#00d9ff" aria-label="Cyan" style="background:#00d9ff"></button>
+      <button type="button" class="swatch" data-color="#ffb000" aria-label="Amber" style="background:#ffb000"></button>
+      <button type="button" class="swatch" data-color="#ff4d6d" aria-label="Pink" style="background:#ff4d6d"></button>
+      <input id="colorPicker" type="color" value="#00ff66" aria-label="Custom color">
+    </div>
+  </div>
+  <h2>Data</h2>
+  <div class="row">
+    <span class="label">GPS trace</span>
+    <div class="segmented" id="traceButtons" aria-label="GPS trace">
+      <button type="button" data-trace="new">New</button>
+      <button type="button" data-trace="download">Download</button>
+      <button type="button" data-trace="clear">Clear</button>
+    </div>
+  </div>
+  <div class="note" id="traceInfo">No recorded trace</div>
+  <button id="backBtn" type="button">Back to HUD</button>
+  <p class="note">v0.1.0</p>
+  <p class="credit">© OpenStreetMap contributors</p>
+  <p class="credit">Weather by Open-Meteo</p>
+  <p class="credit">© HUD contributors</p>
+</main>
+<script>
+(function () {
+  function normalizeBrightness(raw) {
+    let n = parseFloat(raw);
+    if (!isFinite(n)) return 100;
+    if (n <= 1) n *= 100;
+    return Math.min(100, Math.max(20, Math.round(n / 5) * 5));
+  }
+
+  const OVER_LIMITS = [0, 3, 5, 10];
+  function normalizeOver(raw, fallback) {
+    const n = parseInt(raw, 10);
+    return OVER_LIMITS.indexOf(n) === -1 ? fallback : n;
+  }
+
+  function saveSetting(name, value) {
+    try { localStorage.setItem(name, value); } catch (e) {}
+  }
+
+  function getSetting(name) {
+    let value = null;
+    try { value = localStorage.getItem(name); } catch (e) {}
+    if (value !== null) return value;
+    const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    if (match) {
+      value = decodeURIComponent(match[1]);
+      saveSetting(name, value);
+      document.cookie = name + '=;path=/;max-age=0;SameSite=Lax';
+      return value;
+    }
+    return null;
+  }
+
+  const mirrorToggle = document.getElementById('mirrorToggle');
+  const winterButtons = Array.from(document.querySelectorAll('#winterButtons button'));
+  const mapModeButtons = Array.from(document.querySelectorAll('#mapModeButtons button'));
+  const unitButtons = Array.from(document.querySelectorAll('#unitButtons button'));
+  const tempUnitButtons = Array.from(document.querySelectorAll('#tempUnitButtons button'));
+  const clockFormatButtons = Array.from(document.querySelectorAll('#clockFormatButtons button'));
+  const drivingSideButtons = Array.from(document.querySelectorAll('#drivingSideButtons button'));
+  const fontButtons = Array.from(document.querySelectorAll('#fontButtons button'));
+  const sizeButtons = Array.from(document.querySelectorAll('#sizeButtons button'));
+  const cameraAlertToggle = document.getElementById('cameraAlertToggle');
+  const cameraOverButtons = Array.from(document.querySelectorAll('#cameraOverButtons button'));
+  const speedBlinkToggle = document.getElementById('speedBlinkToggle');
+  const speedBlinkOverButtons = Array.from(document.querySelectorAll('#speedBlinkOverButtons button'));
+  const dimRange = document.getElementById('dimRange');
+  const dimValue = document.getElementById('dimValue');
+  const showMapToggle = document.getElementById('showMapToggle');
+  const showLimitToggle = document.getElementById('showLimitToggle');
+  const showWarningsToggle = document.getElementById('showWarningsToggle');
+  const showCamerasToggle = document.getElementById('showCamerasToggle');
+  const showClockToggle = document.getElementById('showClockToggle');
+  const showWeatherToggle = document.getElementById('showWeatherToggle');
+  let useMph = getSetting('hud.mph') === '1';
+  let tempUnit = getSetting('hud.tempUnit') === 'f' ? 'f' : 'c';
+  let clockFormat = getSetting('hud.clockFormat') === '12' ? '12' : '24';
+  let drivingSide = getSetting('hud.drivingSide');
+  if (['auto', 'right', 'left'].indexOf(drivingSide) === -1) drivingSide = 'auto';
+  const colorPicker = document.getElementById('colorPicker');
+  const swatches = Array.from(document.querySelectorAll('.swatch'));
+
+  mirrorToggle.checked = getSetting('hud.mirror') === '1';
+  let winterMode = getSetting('hud.winterMode');
+  if (['auto', 'summer', 'winter'].indexOf(winterMode) === -1) winterMode = 'auto';
+  let mapMode = getSetting('hud.mapHeadingUp') === '1' ? 'heading' : 'north';
+  let cameraAlert = getSetting('hud.cameraAlert') !== '0';
+  let cameraOver = normalizeOver(getSetting('hud.cameraAlertOver'), 3);
+  let speedBlink = getSetting('hud.speedBlink') !== '0';
+  let speedBlinkOver = normalizeOver(getSetting('hud.speedBlinkOver'), 3);
+  cameraAlertToggle.checked = cameraAlert;
+  speedBlinkToggle.checked = speedBlink;
+  showMapToggle.checked = getSetting('hud.showMap') !== '0';
+  showLimitToggle.checked = getSetting('hud.showLimit') !== '0';
+  showWarningsToggle.checked = getSetting('hud.showWarnings') !== '0';
+  showCamerasToggle.checked = getSetting('hud.showCameras') !== '0';
+  showClockToggle.checked = getSetting('hud.showClock') !== '0';
+  showWeatherToggle.checked = getSetting('hud.showWeather') !== '0';
+  let brightness = normalizeBrightness(getSetting('hud.dim'));
+  dimRange.value = String(brightness);
+
+  const FONT_KEYS = ['orbitron', 'archivo', 'fredoka', 'serif'];
+  const FONT_ALIASES = { system: 'orbitron', inter: 'orbitron', rounded: 'fredoka', space: 'orbitron', mono: 'orbitron' };
+  const SIZE_KEYS = ['small', 'normal', 'large', 'xlarge'];
+  let speedFont = getSetting('hud.speedFont');
+  speedFont = FONT_ALIASES[speedFont] || speedFont;
+  if (!FONT_KEYS.includes(speedFont)) speedFont = 'orbitron';
+  let speedSize = getSetting('hud.speedSize');
+  if (!SIZE_KEYS.includes(speedSize)) speedSize = 'large';
+
+  function render() {
+    dimValue.textContent = brightness + ' %';
+  }
+
+  function renderUnit() {
+    unitButtons.forEach(btn => btn.classList.toggle('active', (btn.dataset.unit === 'mph') === useMph));
+  }
+
+  function renderTempUnit() {
+    tempUnitButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.tempunit === tempUnit));
+  }
+
+  function renderClockFormat() {
+    clockFormatButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.clockformat === clockFormat));
+  }
+
+  function renderDrivingSide() {
+    drivingSideButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.drivingside === drivingSide));
+  }
+
+  function renderWinter() {
+    winterButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.winter === winterMode));
+  }
+
+  function renderMapMode() {
+    mapModeButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.map === mapMode));
+  }
+
+  function renderFont() {
+    fontButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.font === speedFont));
+  }
+
+  function renderSize() {
+    sizeButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.size === speedSize));
+  }
+
+  function renderOverButtons(buttons, value) {
+    buttons.forEach(btn => btn.classList.toggle('active', Number(btn.dataset.over) === value));
+  }
+
+  function renderCameraAlert() {
+    cameraAlertToggle.checked = cameraAlert;
+    document.getElementById('cameraOverButtons').classList.toggle('disabled', !cameraAlert);
+    renderOverButtons(cameraOverButtons, cameraOver);
+  }
+
+  function renderSpeedBlink() {
+    speedBlinkToggle.checked = speedBlink;
+    document.getElementById('speedBlinkOverButtons').classList.toggle('disabled', !speedBlink);
+    renderOverButtons(speedBlinkOverButtons, speedBlinkOver);
+  }
+
+  function applyColor(color) {
+    document.documentElement.style.setProperty('--hud-color', color);
+    document.documentElement.style.setProperty('--hud-color-soft', color + '33');
+    colorPicker.value = color;
+    swatches.forEach(sw => sw.classList.toggle('active', sw.dataset.color.toLowerCase() === color.toLowerCase()));
+  }
+
+  let accentColor = getSetting('hud.color') || '#00ff66';
+  if (!/^#[0-9a-f]{6}$/i.test(accentColor)) accentColor = '#00ff66';
+  applyColor(accentColor);
+  renderUnit();
+  renderTempUnit();
+  renderClockFormat();
+  renderDrivingSide();
+  renderWinter();
+  renderMapMode();
+  renderFont();
+  renderSize();
+  renderCameraAlert();
+  renderSpeedBlink();
+  render();
+
+  mirrorToggle.addEventListener('change', () => {
+    saveSetting('hud.mirror', mirrorToggle.checked ? '1' : '0');
+  });
+
+  winterButtons.forEach(btn => btn.addEventListener('click', () => {
+    winterMode = btn.dataset.winter;
+    saveSetting('hud.winterMode', winterMode);
+    renderWinter();
+  }));
+
+  mapModeButtons.forEach(btn => btn.addEventListener('click', () => {
+    mapMode = btn.dataset.map;
+    saveSetting('hud.mapHeadingUp', mapMode === 'heading' ? '1' : '0');
+    renderMapMode();
+  }));
+
+  unitButtons.forEach(btn => btn.addEventListener('click', () => {
+    useMph = btn.dataset.unit === 'mph';
+    saveSetting('hud.mph', useMph ? '1' : '0');
+    renderUnit();
+  }));
+
+  tempUnitButtons.forEach(btn => btn.addEventListener('click', () => {
+    tempUnit = btn.dataset.tempunit;
+    saveSetting('hud.tempUnit', tempUnit);
+    renderTempUnit();
+  }));
+
+  clockFormatButtons.forEach(btn => btn.addEventListener('click', () => {
+    clockFormat = btn.dataset.clockformat;
+    saveSetting('hud.clockFormat', clockFormat);
+    renderClockFormat();
+  }));
+
+  drivingSideButtons.forEach(btn => btn.addEventListener('click', () => {
+    drivingSide = btn.dataset.drivingside;
+    saveSetting('hud.drivingSide', drivingSide);
+    renderDrivingSide();
+  }));
+
+  fontButtons.forEach(btn => btn.addEventListener('click', () => {
+    speedFont = btn.dataset.font;
+    saveSetting('hud.speedFont', speedFont);
+    renderFont();
+  }));
+
+  sizeButtons.forEach(btn => btn.addEventListener('click', () => {
+    speedSize = btn.dataset.size;
+    saveSetting('hud.speedSize', speedSize);
+    renderSize();
+  }));
+
+  cameraAlertToggle.addEventListener('change', () => {
+    cameraAlert = cameraAlertToggle.checked;
+    saveSetting('hud.cameraAlert', cameraAlert ? '1' : '0');
+    renderCameraAlert();
+  });
+
+  cameraOverButtons.forEach(btn => btn.addEventListener('click', () => {
+    cameraOver = Number(btn.dataset.over);
+    saveSetting('hud.cameraAlertOver', String(cameraOver));
+    renderOverButtons(cameraOverButtons, cameraOver);
+  }));
+
+  speedBlinkToggle.addEventListener('change', () => {
+    speedBlink = speedBlinkToggle.checked;
+    saveSetting('hud.speedBlink', speedBlink ? '1' : '0');
+    renderSpeedBlink();
+  });
+
+  speedBlinkOverButtons.forEach(btn => btn.addEventListener('click', () => {
+    speedBlinkOver = Number(btn.dataset.over);
+    saveSetting('hud.speedBlinkOver', String(speedBlinkOver));
+    renderOverButtons(speedBlinkOverButtons, speedBlinkOver);
+  }));
+
+  showMapToggle.addEventListener('change', () => {
+    saveSetting('hud.showMap', showMapToggle.checked ? '1' : '0');
+  });
+
+  showLimitToggle.addEventListener('change', () => {
+    saveSetting('hud.showLimit', showLimitToggle.checked ? '1' : '0');
+  });
+
+  showWarningsToggle.addEventListener('change', () => {
+    saveSetting('hud.showWarnings', showWarningsToggle.checked ? '1' : '0');
+  });
+
+  showCamerasToggle.addEventListener('change', () => {
+    saveSetting('hud.showCameras', showCamerasToggle.checked ? '1' : '0');
+  });
+
+  showClockToggle.addEventListener('change', () => {
+    saveSetting('hud.showClock', showClockToggle.checked ? '1' : '0');
+  });
+
+  showWeatherToggle.addEventListener('change', () => {
+    saveSetting('hud.showWeather', showWeatherToggle.checked ? '1' : '0');
+  });
+
+  dimRange.addEventListener('input', () => {
+    brightness = normalizeBrightness(dimRange.value);
+    saveSetting('hud.dim', String(brightness));
+    render();
+  });
+
+  swatches.forEach(sw => sw.addEventListener('click', () => {
+    accentColor = sw.dataset.color;
+    applyColor(accentColor);
+    saveSetting('hud.color', accentColor);
+  }));
+
+  colorPicker.addEventListener('input', () => {
+    accentColor = colorPicker.value;
+    applyColor(accentColor);
+    saveSetting('hud.color', accentColor);
+  });
+
+  const TRACE_KEY = 'hud.trace.v1';
+  const traceButtons = Array.from(document.querySelectorAll('#traceButtons button'));
+  const traceInfo = document.getElementById('traceInfo');
+
+  function readTrace() {
+    try {
+      const raw = localStorage.getItem(TRACE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function updateTraceInfo() {
+    const trace = readTrace();
+    if (!trace || !Array.isArray(trace.samples) || !trace.samples.length) {
+      traceInfo.textContent = 'No recorded trace';
+      return;
+    }
+    const created = trace.createdAt ? new Date(trace.createdAt).toLocaleString() : 'unknown';
+    traceInfo.textContent = trace.samples.length + ' samples, ' +
+      (trace.events ? trace.events.length : 0) + ' events, started ' + created;
+  }
+
+  function downloadTrace() {
+    const trace = readTrace();
+    if (!trace) {
+      updateTraceInfo();
+      return;
+    }
+    const stamp = new Date(trace.createdAt || Date.now()).toISOString().replace(/[:.]/g, '-');
+    const blob = new Blob([JSON.stringify(trace, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'hud-trace-' + stamp + '.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  traceButtons.forEach(btn => btn.addEventListener('click', () => {
+    const action = btn.dataset.trace;
+    if (action === 'download') {
+      downloadTrace();
+      return;
+    }
+    try { localStorage.removeItem(TRACE_KEY); } catch (e) {}
+    updateTraceInfo();
+  }));
+  updateTraceInfo();
+
+  document.getElementById('backBtn').addEventListener('click', () => {
+    window.location.href = 'index.html?v=0.1.0';
+  });
+})();
+</script>
+</body>
+</html>
