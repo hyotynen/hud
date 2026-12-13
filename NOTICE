@@ -12,9 +12,9 @@ Attribution: HUD contributors
 Source: https://github.com/hyotynen/hud
 
 Changes: This public release is derived from the HUD application.
-Personal build metadata and local diagnostic logging were removed, the
-version was set to 0.1.0, and manifest paths were made relative for
-portable hosting.
+Personal build metadata and local diagnostic logging were removed,
+manifest paths were made relative for portable hosting, and a custom
+in-app PWA installation flow was added.
 
 Third-party components and data remain under their respective licenses.
 See THIRD_PARTY_NOTICES.md for details.

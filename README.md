@@ -1,8 +1,8 @@
 # HUD
 
-**Version 0.1.0**
+**Version 0.1.1**
 
-**Live app:** https://hyotynen.github.io/hud/ · **Source:** https://github.com/hyotynen/hud · **Release:** https://github.com/hyotynen/hud/releases/tag/v0.1.0
+**Live app:** https://hyotynen.github.io/hud/ · **Source:** https://github.com/hyotynen/hud · **Release:** https://github.com/hyotynen/hud/releases/tag/v0.1.1
 
 HUD is a browser-based, installable heads-up display for driving. It combines a large speed readout, OpenStreetMap speed limits, speed-camera and road-sign alerts, and a compact live map in a high-contrast fullscreen interface. It is designed for phones and tablets mounted in a vehicle, but it also runs on a desktop browser.
 
@@ -43,6 +43,7 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - Adjustable brightness, accent colour, speed font, and speed size.
 - Wake-lock support where the browser allows it.
 - Fullscreen/PWA presentation with landscape preference.
+- Custom in-app install prompt on supported Android/Chromium browsers.
 - Settings are stored locally in the browser.
 
 ### Privacy and diagnostics
@@ -75,6 +76,8 @@ Open `http://localhost:8080/`. For geolocation on a phone, serve the app over HT
 3. Use the browser's **Add to Home Screen** / **Install app** action.
 4. Launch from the home screen to use the fullscreen HUD layout.
 
+On supported Android/Chromium browsers, HUD also shows a custom in-app install prompt. The same install action is available in Settings.
+
 The manifest uses relative URLs, so the app can be hosted at a domain root or in a subdirectory.
 
 ## Project structure
@@ -83,6 +86,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 .
 ├── index.html              # HUD application
 ├── settings.html           # Settings and trace export
+├── install.js              # Custom PWA install flow
 ├── manifest.json           # PWA manifest
 ├── manifest.webmanifest    # Duplicate/legacy manifest
 ├── fonts/                  # Local WOFF2 fonts and OFL licenses
@@ -117,7 +121,7 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence
 
 ## Versioning
 
-Release version: **0.1.0** (`VERSION`).
+Release version: **0.1.1** (`VERSION`).
 
 ## Licence
 

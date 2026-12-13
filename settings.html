@@ -68,6 +68,8 @@
   #winterButtons button { flex: 1; padding: 0 6px; font-size: 14px; white-space: nowrap; }
   #traceButtons { width: 240px; }
   #traceButtons button { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+  #installBtn { margin: 0; height: 32px; padding: 0 12px; font-size: 14px; }
+  #installBtn:disabled { opacity: 0.5; }
   .segmented button.active { background: var(--hud-color); color: #000; }
   .swatches { display: flex; align-items: center; gap: 8px; }
   button {
@@ -230,6 +232,12 @@
       <input id="colorPicker" type="color" value="#00ff66" aria-label="Custom color">
     </div>
   </div>
+  <h2>App</h2>
+  <div class="row">
+    <span class="label">Install on this device</span>
+    <button id="installBtn" type="button">Install HUD</button>
+  </div>
+  <div class="note" id="installNote">Install HUD as a fullscreen app.</div>
   <h2>Data</h2>
   <div class="row">
     <span class="label">GPS trace</span>
@@ -241,11 +249,12 @@
   </div>
   <div class="note" id="traceInfo">No recorded trace</div>
   <button id="backBtn" type="button">Back to HUD</button>
-  <p class="note">v0.1.0</p>
+  <p class="note">v0.1.1</p>
   <p class="credit">© OpenStreetMap contributors</p>
   <p class="credit">Weather by Open-Meteo</p>
   <p class="credit">© HUD contributors · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a></p>
 </main>
+<script src="install.js?v=1"></script>
 <script>
 (function () {
   function normalizeBrightness(raw) {
@@ -582,7 +591,7 @@
   updateTraceInfo();
 
   document.getElementById('backBtn').addEventListener('click', () => {
-    window.location.href = 'index.html?v=0.1.0';
+    window.location.href = 'index.html?v=0.1.1';
   });
 })();
 </script>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-13
+
+### Added
+- Custom in-app PWA install prompt on supported Android/Chromium browsers.
+- Install HUD action in Settings with a browser-menu fallback.
+- Automatic install-state handling through `beforeinstallprompt` and `appinstalled`.
+
 ## 0.1.0 — 2026-12-12
 
 Initial public release.
