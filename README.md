@@ -16,24 +16,18 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - Seasonal and winter speed-limit support.
 - Metric and imperial units (`km/h` / `mph`).
 - Configurable speed-limit warning margin in the selected display unit.
-- Deterministic over-speed blink: the same displayed speed and limit always produce the same warning state.
-- Optional three-digit speed layout.
 
 ### Cameras and road signs
 - Speed-camera alerts with distance and direction awareness.
-- Tagged and untagged camera handling.
 - Automatic left/right-hand traffic camera filtering using embedded region polygons.
 - Manual driving-side override.
 - Warning signs and prohibition signs rendered as images.
-- Sign direction handling for forward/backward and affected-traffic tagging.
-- Priority ordering when multiple signs are active.
 
 ### Map and driving view
 - Minimal live minimap with current road and vehicle position.
 - North-up and heading-up map modes.
-- Current-way highlighting with road-edge extensions.
+- Current-way highlighting.
 - Camera markers on the minimap using the same visual language as camera alerts.
-- Upright camera icons in heading-up mode.
 - High-contrast, distraction-reduced layout for landscape and portrait screens.
 
 ### Instrument panel
@@ -43,7 +37,6 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - Adjustable brightness, accent colour, speed font, and speed size.
 - Wake-lock support where the browser allows it.
 - Fullscreen/PWA presentation with landscape preference.
-- Custom in-app install prompt on supported Android/Chromium browsers.
 - Settings are stored locally in the browser.
 
 ### Privacy and diagnostics
@@ -118,10 +111,6 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence
 - Camera and sign data is advisory and may not reflect temporary or newly installed signs.
 - Weather is informational and may lag real conditions.
 - This release has no guarantee of fitness for navigation, legal, or safety-critical use.
-
-## Versioning
-
-Release version: **0.1.1** (`VERSION`).
 
 ## Licence
 
