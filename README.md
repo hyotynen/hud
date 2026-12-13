@@ -2,6 +2,8 @@
 
 **Version 0.1.0**
 
+**Live app:** https://hyotynen.github.io/hud/ · **Source:** https://github.com/hyotynen/hud · **Release:** https://github.com/hyotynen/hud/releases/tag/v0.1.0
+
 HUD is a browser-based, installable heads-up display for driving. It combines a large speed readout, OpenStreetMap speed limits, speed-camera and road-sign alerts, and a compact live map in a high-contrast fullscreen interface. It is designed for phones and tablets mounted in a vehicle, but it also runs on a desktop browser.
 
 > **Safety notice:** HUD is an informational aid, not a certified speed-limit or navigation device. Map data can be incomplete or wrong. Always follow posted road signs and local traffic rules.
