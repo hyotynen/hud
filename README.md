@@ -130,6 +130,7 @@ You may share and adapt the code for noncommercial purposes, provided that you:
 
 Commercial use is not permitted under this licence. This is a source-available licence, not an OSI-approved open-source licence.
 
+- Source: https://github.com/hyotynen/hud
 - Licence summary: https://creativecommons.org/licenses/by-nc-sa/4.0/
 - Full licence text: [LICENSE](LICENSE)
 - Attribution and changes: [NOTICE](NOTICE)

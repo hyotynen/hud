@@ -9,7 +9,7 @@ License: https://creativecommons.org/licenses/by-nc-sa/4.0/
 Full license text: LICENSE
 
 Attribution: HUD contributors
-Source: the HUD repository containing this file
+Source: https://github.com/hyotynen/hud
 
 Changes: This public release is derived from the HUD application.
 Personal build metadata and local diagnostic logging were removed, the
