@@ -47,4 +47,8 @@ The embedded left/right-hand traffic region polygons are derived from Natural Ea
 
 ## Application code
 
-No licence is declared for the application source code in this release.
+The HUD application source code is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0). This does not change the licences of the third-party assets and data listed above.
+
+- Licence: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Full licence text: `LICENSE`
+- Attribution and changes: `NOTICE`

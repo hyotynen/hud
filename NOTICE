@@ -1,0 +1,20 @@
+HUD
+Copyright (c) 2026 HUD contributors
+
+This work is licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International License
+(CC BY-NC-SA 4.0).
+
+License: https://creativecommons.org/licenses/by-nc-sa/4.0/
+Full license text: LICENSE
+
+Attribution: HUD contributors
+Source: the HUD repository containing this file
+
+Changes: This public release is derived from the HUD application.
+Personal build metadata and local diagnostic logging were removed, the
+version was set to 0.1.0, and manifest paths were made relative for
+portable hosting.
+
+Third-party components and data remain under their respective licenses.
+See THIRD_PARTY_NOTICES.md for details.

@@ -89,6 +89,8 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ├── icon-*.png              # App icons
 ├── apple-touch-icon*.png   # Apple touch icons
 ├── VERSION                 # Release version
+├── LICENSE                 # CC BY-NC-SA 4.0 license text
+├── NOTICE                  # Attribution and modification notice
 ├── CHANGELOG.md
 ├── RELEASE_NOTES.md
 └── THIRD_PARTY_NOTICES.md
@@ -118,4 +120,18 @@ Release version: **0.1.0** (`VERSION`).
 
 ## Licence
 
-No licence is declared for the application source code in this release. Third-party assets remain under their respective licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The HUD application source code is licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License** (CC BY-NC-SA 4.0).
+
+You may share and adapt the code for noncommercial purposes, provided that you:
+
+- give appropriate credit to HUD contributors;
+- link to the licence and indicate whether changes were made;
+- license your adaptations under the same licence.
+
+Commercial use is not permitted under this licence. This is a source-available licence, not an OSI-approved open-source licence.
+
+- Licence summary: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Full licence text: [LICENSE](LICENSE)
+- Attribution and changes: [NOTICE](NOTICE)
+
+Third-party assets and data remain under their respective licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

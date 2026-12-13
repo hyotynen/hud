@@ -21,6 +21,10 @@ Initial public release of HUD, a browser-based driving heads-up display.
 - GPS traces stay in browser storage unless exported by the user.
 - Map, sign, camera, and weather requests send approximate coordinates to OpenStreetMap/Overpass and Open-Meteo.
 
+## Licence
+
+The application source code is licensed under CC BY-NC-SA 4.0. You may share and adapt it for noncommercial purposes with attribution and under the same licence. Commercial use is not permitted. Third-party assets and data remain under their respective licences; see `THIRD_PARTY_NOTICES.md`.
+
 ## Notes
 
 HUD is an informational aid. Always follow posted road signs and local traffic rules. See the README for installation and limitations.

@@ -16,6 +16,7 @@ Initial public release.
 - Metric and imperial units, including unit-aware warning margins.
 - Local GPS trace recording, download, and clearing.
 - PWA manifest, icons, and installable fullscreen layout.
+- CC BY-NC-SA 4.0 licence with attribution and modification notice.
 
 ### Fixed
 - Speed-limit blink is now based on the displayed rounded speed, so the same displayed number and limit cannot alternate between blinking and not blinking.
