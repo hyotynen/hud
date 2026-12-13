@@ -83,7 +83,6 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 .
 ├── index.html              # HUD application
 ├── settings.html           # Settings and trace export
-├── warnings.html           # Road-sign reference sheet
 ├── manifest.json           # PWA manifest
 ├── manifest.webmanifest    # Duplicate/legacy manifest
 ├── fonts/                  # Local WOFF2 fonts and OFL licenses
