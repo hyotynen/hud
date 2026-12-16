@@ -4,11 +4,17 @@
 
 **Live app:** https://hyotynen.github.io/hud/
 
+![HUD in use, photographed through a car windshield at night](docs/screenshots/HUD.jpg)
+
 HUD is a browser-based, installable heads-up display for driving. It combines a large speed readout, OpenStreetMap speed limits, speed-camera and road-sign alerts, and a compact live map in a high-contrast fullscreen interface. It is designed for phones and tablets mounted in a vehicle, but it also runs on a desktop browser.
 
 > **Safety notice:** HUD is an informational aid, not a certified speed-limit or navigation device. Map data can be incomplete or wrong. Always follow posted road signs and local traffic rules.
 
 ## Features
+
+<p align="center">
+  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" alt="HUD settings screen" width="300"></a>
+</p>
 
 ### Speed and limits
 - Large, glanceable speed display with a smooth circular gauge.
@@ -38,6 +44,21 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - Wake-lock support where the browser allows it.
 - Fullscreen/PWA presentation with landscape preference.
 - Settings are stored locally in the browser.
+
+### Colour schemes
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/hud-green.png"><img src="docs/screenshots/hud-green.png" alt="Green colour scheme" width="100%"></a></td>
+    <td align="center"><a href="docs/screenshots/hud-cyan.png"><img src="docs/screenshots/hud-cyan.png" alt="Cyan colour scheme" width="100%"></a></td>
+    <td align="center"><a href="docs/screenshots/hud-amber.png"><img src="docs/screenshots/hud-amber.png" alt="Amber colour scheme" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/hud-pink.png"><img src="docs/screenshots/hud-pink.png" alt="Pink colour scheme" width="100%"></a></td>
+    <td align="center"><a href="docs/screenshots/hud-red.png"><img src="docs/screenshots/hud-red.png" alt="Red colour scheme" width="100%"></a></td>
+    <td align="center"><a href="docs/screenshots/hud-blue.png"><img src="docs/screenshots/hud-blue.png" alt="Blue colour scheme" width="100%"></a></td>
+  </tr>
+</table>
 
 ### Privacy and diagnostics
 - No analytics, accounts, or telemetry.
@@ -84,6 +105,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ├── manifest.webmanifest    # Duplicate/legacy manifest
 ├── fonts/                  # Local WOFF2 fonts and OFL licenses
 ├── signs/                  # Warning, prohibition, and camera sign assets
+├── docs/screenshots/       # README screenshots
 ├── icon-*.png              # App icons
 ├── apple-touch-icon*.png   # Apple touch icons
 ├── VERSION                 # Release version
