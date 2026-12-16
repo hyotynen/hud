@@ -1,15 +1,14 @@
-# HUD v0.1.1
+# HUD v0.1.2
 
-Feature update for the initial public release.
+Optimization update.
 
 Live app: https://hyotynen.github.io/hud/
 
-## Added
+## Changed
 
-- Custom in-app PWA install prompt on supported Android/Chromium browsers.
-- **Install HUD** action in Settings.
-- Fallback instructions for browsers that do not expose an install prompt.
-- Automatic install-state handling through `beforeinstallprompt` and `appinstalled`.
+- Reduced redundant Overpass core lookups by reusing fresh map data when it covers the current road.
+- Warm core lookup failures now retry after 15 seconds; cold-start retries remain at 3 seconds.
+- README includes HUD, Settings, and colour-scheme screenshots.
 
 ## Notes
 

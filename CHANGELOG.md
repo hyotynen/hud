@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-16
+
+### Changed
+- Reduced redundant Overpass core lookups by reusing fresh map data when it covers the current road.
+- Warm core lookup failures now retry after 15 seconds; cold-start retries remain at 3 seconds.
+- README includes HUD, Settings, and colour-scheme screenshots.
+
 ## 0.1.1 — 2026-12-13
 
 ### Added
