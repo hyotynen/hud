@@ -538,6 +538,25 @@
       BACKOFF_BASE: 15000,
       BACKOFF_MAX: 90000,
       BACKOFF_GROWTH: 1.4
+    },
+    v1j: {
+      endpointPolicy: 'quarantine',
+      endpointQuarantineIndexes: [1],
+      endpointFailureLimit: 4,
+      endpointDisableMs: 600000,
+      endpointAllowQuarantinedFallback: false,
+      auxHealthIsolation: true,
+      auxRetryPolicy: true,
+      auxIgnoreMainBackoff: true,
+      cameraUntaggedRightOnly: true,
+      coreWarmRetryMs: 15000,
+      mapCoversCore: true,
+      RETRY_INTERVAL_MS: 15000,
+      FORCED_RETRY_MS: 15000,
+      MIN_INTERVAL_MS: 15000,
+      BACKOFF_BASE: 15000,
+      BACKOFF_MAX: 90000,
+      BACKOFF_GROWTH: 1.4
     }
   };
   const ACTIVE_VARIANT = VARIANTS[HUD_VARIANT] || VARIANTS.v1i;
@@ -594,7 +613,7 @@
   const OVERPASS_HEALTH = createOverpassHealth();
   const OVERPASS_AUX_HEALTH = createOverpassHealth();
   let overpassEndpointIndex = 0;
-  const BUILD_ID = HUD_VARIANT === 'v1c' ? '2026-12-05-v1c-exp' : (HUD_VARIANT === 'v1d' ? '2026-12-07-v1d' : (HUD_VARIANT === 'v1e' ? '2026-12-07-v1e' : (HUD_VARIANT === 'v1f' ? '2026-12-07-v1f' : (HUD_VARIANT === 'v1g' ? '2026-12-07-v1g' : (HUD_VARIANT === 'v1h' ? '2026-12-09-v1h' : (HUD_VARIANT === 'v1i' ? '0.1.1' : '2026-12-04-v1b'))))));
+  const BUILD_ID = HUD_VARIANT === 'v1c' ? '2026-12-05-v1c-exp' : (HUD_VARIANT === 'v1d' ? '2026-12-07-v1d' : (HUD_VARIANT === 'v1e' ? '2026-12-07-v1e' : (HUD_VARIANT === 'v1f' ? '2026-12-07-v1f' : (HUD_VARIANT === 'v1g' ? '2026-12-07-v1g' : (HUD_VARIANT === 'v1h' ? '2026-12-09-v1h' : (HUD_VARIANT === 'v1i' ? '0.1.1' : (HUD_VARIANT === 'v1j' ? '2026-12-16-v1j-exp' : '2026-12-04-v1b')))))));
   const TRACE_KEY = 'hud.trace.v1';
   const TRACE_VERSION = 1;
   const TRACE_SAMPLE_MS = 1000;
@@ -624,6 +643,7 @@
   const CORE_REFRESH_MS = 5000;
   const CORE_RETRY_MS = 3000;
   const CORE_STALE_MS = 15000;
+  const MAP_CORE_COVER_MARGIN_M = 100;
   const CORE_QUERY_TIMEOUT_S = 8;
   const CORE_FETCH_TIMEOUT_MS = 10000;
   const CAMERA_QUERY_TIMEOUT_S = 10;
@@ -3385,10 +3405,24 @@
     return cameraDataNeedsRefresh(lat, lon);
   }
 
+  function mapCoversCore(lat, lon) {
+    if (!ACTIVE_VARIANT.mapCoversCore) return false;
+    if (!lastFetchOk || !lastFetchAt || !mapElements.length) return false;
+    if (Date.now() - lastFetchAt > STALE_LIMIT_MS) return false;
+    if (dataCenter.lat === null || dataCenter.lon === null) return false;
+    if (currentWayId === null) return false;
+    const movedM = distM(dataCenter.lat, dataCenter.lon, lat, lon);
+    return movedM <= MAP_FETCH_RADIUS_M - MAP_CORE_COVER_MARGIN_M;
+  }
+
   function coreFetchDue(lat, lon) {
     const now = Date.now();
+    if (mapCoversCore(lat, lon)) return false;
     if (!lastCoreFetchAt) return true;
-    if (!lastCoreFetchOk && now - lastCoreFetchAt >= CORE_RETRY_MS) return true;
+    if (!lastCoreFetchOk) {
+      const retryMs = coreDataCenter.lat === null ? CORE_RETRY_MS : (ACTIVE_VARIANT.coreWarmRetryMs || CORE_RETRY_MS);
+      return now - lastCoreFetchAt >= retryMs;
+    }
     if (now - lastCoreFetchAt >= CORE_REFRESH_MS) return true;
     return coreDataNeedsRefresh(lat, lon);
   }
