@@ -1,14 +1,13 @@
-# HUD v0.1.2
+# HUD v0.1.3
 
-Optimization update.
+Endpoint policy update.
 
 Live app: https://hyotynen.github.io/hud/
 
 ## Changed
 
-- Reduced redundant Overpass core lookups by reusing fresh map data when it covers the current road.
-- Warm core lookup failures now retry after 15 seconds; cold-start retries remain at 3 seconds.
-- README includes HUD, Settings, and colour-scheme screenshots.
+- Overpass endpoint policy now skips the unreliable secondary endpoint for all lookups.
+- Map lookups use only the primary Overpass endpoint; core, camera, and sign lookups may still fall back to the third endpoint.
 
 ## Notes
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-17
+
+### Changed
+- Overpass endpoint policy now skips the unreliable secondary endpoint for all lookups.
+- Map lookups use only the primary Overpass endpoint; core, camera, and sign lookups may still fall back to the third endpoint.
+
 ## 0.1.2 — 2026-12-16
 
 ### Changed
