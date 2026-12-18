@@ -1,13 +1,12 @@
-# HUD v0.1.3
+# HUD v0.1.4
 
-Endpoint policy update.
+Primary endpoint update.
 
 Live app: https://hyotynen.github.io/hud/
 
 ## Changed
 
-- Overpass endpoint policy now skips the unreliable secondary endpoint for all lookups.
-- Map lookups use only the primary Overpass endpoint; core, camera, and sign lookups may still fall back to the third endpoint.
+- Overpass lookups now use only the primary endpoint. The two unreliable fallback endpoints are disabled for all lookup types.
 
 ## Notes
 

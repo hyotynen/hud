@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 — 2026-12-18
+
+### Changed
+- Overpass lookups now use only the primary endpoint. The two unreliable fallback endpoints are disabled for all lookup types.
+
 ## 0.1.3 — 2026-12-17
 
 ### Changed
