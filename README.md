@@ -115,6 +115,9 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ├── RELEASE_NOTES.md
 └── THIRD_PARTY_NOTICES.md
 ```
+## 3D Printable mount
+
+3D printable phone mount available for iPhone 15 Pro Max at: https://makerworld.com/en/models/3849230-phone-hud-mount
 
 ## Data sources
 
