@@ -1,12 +1,14 @@
-# HUD v0.1.4
+# HUD v0.1.5
 
-Primary endpoint update.
+Core lookup scheduling update.
 
 Live app: https://hyotynen.github.io/hud/
 
 ## Changed
 
-- Overpass lookups now use only the primary endpoint. The two unreliable fallback endpoints are disabled for all lookup types.
+- Map lookups are prioritized over core lookups whenever the map is due for refresh because the map covers the core area.
+- Successful core lookups now wait 15 seconds before refreshing, preventing immediate duplicate core requests after a fetch completes while driving.
+- The minimap no longer draws a synthetic road extension past road ends or through true dead ends; the driving heading is used only to select a connected real mapped way for highlighting.
 
 ## Notes
 

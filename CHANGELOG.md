@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5 — 2026-12-21
+
+### Changed
+- Map lookups are prioritized over core lookups whenever the map is due for refresh because the map covers the core area.
+- Successful core lookups now wait 15 seconds before refreshing, preventing immediate duplicate core requests after a fetch completes while driving.
+
+### Fixed
+- The minimap no longer draws a synthetic tangent extension past road ends or through true dead ends.
+- When the current road ends, the driving heading is used only to select a connected real mapped continuation way for highlighting.
+
 ## 0.1.4 — 2026-12-18
 
 ### Changed
