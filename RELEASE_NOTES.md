@@ -1,4 +1,4 @@
-# HUD v0.1.5
+# HUD v0.1.6
 
 Core lookup scheduling update.
 
@@ -6,9 +6,9 @@ Live app: https://hyotynen.github.io/hud/
 
 ## Changed
 
-- Map lookups are prioritized over core lookups whenever the map is due for refresh because the map covers the core area.
-- Successful core lookups now wait 15 seconds before refreshing, preventing immediate duplicate core requests after a fetch completes while driving.
-- The minimap no longer draws a synthetic road extension past road ends or through true dead ends; the driving heading is used only to select a connected real mapped way for highlighting.
+- A recent successful map fetch now continues to cover core lookups when a later map refresh fails, as long as the map data is still fresh. This avoids redundant core requests after transient map endpoint errors.
+- The minimap road highlight now continues along the real connected road across OSM way boundaries. The map fetch radius is 2000 m so the next real way is available before the current way ends; no synthetic road is drawn.
+- Added `v1n` as the default variant; `v1m` remains selectable with `?variant=v1m`.
 
 ## Notes
 

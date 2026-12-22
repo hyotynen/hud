@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 — 2026-12-22
+
+### Changed
+- A recent successful map fetch now continues to cover core lookups after a later map refresh fails, as long as the map data is still fresh. This prevents redundant core requests after transient map endpoint errors.
+- The minimap road highlight now follows the real connected road across OSM way boundaries. The map fetch radius was widened to 2000 m so the next real way is already available before the current way ends; no synthetic road is drawn.
+- Added `v1n` as the default variant; `v1m` remains selectable with `?variant=v1m`.
+
 ## 0.1.5 — 2026-12-21
 
 ### Changed
