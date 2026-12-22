@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.7 — 2026-12-22
+
+### Changed
+- Kept the former `v1n` fetch policy as the only built-in policy and removed the experimental variant selector and old variant definitions.
+- Removed GPS trace recording and the GPS trace controls from Settings. HUD no longer stores GPS samples or fetch events.
+
+### Fixed
+- The minimap road highlight now continues along connected real OSM ways ahead instead of stopping at the next way boundary and returning only after the vehicle passes the previous way.
+
 ## 0.1.6 — 2026-12-22
 
 ### Changed

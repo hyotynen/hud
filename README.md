@@ -1,6 +1,6 @@
 # HUD
 
-**Version 0.1.6**
+**Version 0.1.7**
 
 **Live app:** https://hyotynen.github.io/hud/
 
@@ -32,7 +32,7 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 ### Map and driving view
 - Minimal live minimap with current road and vehicle position.
 - North-up and heading-up map modes.
-- Current-way highlighting.
+- Current-road highlighting that continues along connected real roads across OSM way boundaries.
 - Camera markers on the minimap using the same visual language as camera alerts.
 - High-contrast, distraction-reduced layout for landscape and portrait screens.
 
@@ -62,7 +62,7 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 
 ### Privacy and diagnostics
 - No analytics, accounts, or telemetry.
-- GPS trace recording is local-only and can be downloaded or cleared from Settings.
+- HUD does not store a GPS trace.
 - Network requests are limited to map, sign, camera, and weather data providers.
 - Approximate coordinates are sent to those providers when data is requested.
 
@@ -99,7 +99,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ```text
 .
 ├── index.html              # HUD application
-├── settings.html           # Settings and trace export
+├── settings.html           # Settings screen
 ├── install.js              # Custom PWA install flow
 ├── manifest.json           # PWA manifest
 ├── manifest.webmanifest    # Duplicate/legacy manifest

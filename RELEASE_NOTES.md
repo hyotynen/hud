@@ -1,14 +1,14 @@
-# HUD v0.1.6
+# HUD v0.1.7
 
-Core lookup scheduling update.
+Variant cleanup, privacy cleanup, and minimap highlight fix.
 
 Live app: https://hyotynen.github.io/hud/
 
 ## Changed
 
-- A recent successful map fetch now continues to cover core lookups when a later map refresh fails, as long as the map data is still fresh. This avoids redundant core requests after transient map endpoint errors.
-- The minimap road highlight now continues along the real connected road across OSM way boundaries. The map fetch radius is 2000 m so the next real way is available before the current way ends; no synthetic road is drawn.
-- Added `v1n` as the default variant; `v1m` remains selectable with `?variant=v1m`.
+- The tested `v1n` fetch policy is now the only built-in policy. Experimental variant selection and old variant definitions were removed.
+- GPS trace recording was removed, and the GPS trace controls were removed from Settings. HUD no longer stores GPS samples or fetch events.
+- The minimap road highlight now continues along connected real OSM ways ahead across way boundaries. It highlights real mapped roads only and never draws a synthetic road.
 
 ## Notes
 
