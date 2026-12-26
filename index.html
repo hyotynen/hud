@@ -182,7 +182,7 @@
 </head>
 <body>
 <button id="wakeBtn" type="button" aria-label="Keep screen awake">Keep awake</button>
-<a id="settingsBtn" href="settings.html?v=0.1.8" aria-label="Settings">
+<a id="settingsBtn" href="settings.html?v=0.1.9" aria-label="Settings">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96a7.6 7.6 0 0 0-1.62-.94L14.4 2.81a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41L9.25 5.35a7.6 7.6 0 0 0-1.62.94L5.24 5.33c-.22-.08-.47 0-.59.22L2.73 8.87c-.11.2-.06.47.12.61l2.03 1.58c-.04.3-.06.62-.06.94s.02.64.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.23.41.47.41h3.84c.24 0 .43-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.11-.2.06-.47-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>
 </a>
 
@@ -507,7 +507,7 @@
   const OVERPASS_HEALTH = createOverpassHealth();
   const OVERPASS_AUX_HEALTH = createOverpassHealth();
   let overpassEndpointIndex = 0;
-  const BUILD_ID = '0.1.8';
+  const BUILD_ID = '0.1.9';
   const MIN_INTERVAL_MS = ACTIVE_VARIANT.MIN_INTERVAL_MS;
   const RETRY_INTERVAL_MS = ACTIVE_VARIANT.RETRY_INTERVAL_MS;
   const NO_WAY_RETRY_MS = 5000;
@@ -536,8 +536,10 @@
   const MAX_MAP_ELEMENTS = 2000;
   const WFS_ENDPOINT = 'https://avoinapi.vaylapilvi.fi/vaylatiedot/wfs';
   const WFS_SIGN_LAYER = 'digiroad:dr_liikennemerkit';
+  const WFS_LINK_LAYER = 'digiroad:dr_tielinkki_toim_lk';
   const WFS_FETCH_TIMEOUT_MS = 12000;
   const WFS_PROPERTY_NAMES = 'geom,tyyppi,arvo,liiksuunta,link_id,sijainti_m,tila,vanhakoodi';
+  const WFS_LINK_BATCH_SIZE = 40;
   const STORAGE_KEY = 'hud.map.cache.v1';
   const STORAGE_VERSION = 2;
   const STORAGE_MAX_ELEMENTS = 1200;
@@ -554,6 +556,7 @@
   let mapHeading = null;
   let hasGpsHeading = false;
   let currentWayId = null;
+  let drivenWayIds = [];
   let candidateWayId = null;
   let candidateWaySince = 0;
   let lastTravelHeading = null;
@@ -763,6 +766,9 @@
       lon: el.lon,
       geometry: el.type === 'way' && Array.isArray(el.geometry)
         ? el.geometry.map(p => ({ lat: Number(p.lat.toFixed(6)), lon: Number(p.lon.toFixed(6)) }))
+        : undefined,
+      linkGeometry: el.type === 'node' && Array.isArray(el.linkGeometry)
+        ? el.linkGeometry.map(p => ({ lat: Number(p.lat.toFixed(6)), lon: Number(p.lon.toFixed(6)) }))
         : undefined
     }));
     const payload = {
@@ -784,6 +790,7 @@
       coreCenter: { lat: coreDataCenter.lat, lon: coreDataCenter.lon },
       elements,
       wayId: currentWayId,
+      drivenWayIds: drivenWayIds.slice(-ROAD_HIGHLIGHT_MAX_WAYS * 2),
       warnings: warningSources.slice(0, 50).map(src => ({
         group: src.group || 'warning',
         type: src.type,
@@ -840,6 +847,9 @@
     lastCoreFetchAt = Number.isFinite(cached.coreFetchAt) ? cached.coreFetchAt : 0;
     lastCoreFetchOk = cached.coreFetchOk === true;
     currentWayId = Number.isFinite(cached.wayId) ? cached.wayId : null;
+    drivenWayIds = Array.isArray(cached.drivenWayIds)
+      ? cached.drivenWayIds.filter(id => Number.isFinite(id)).slice(-ROAD_HIGHLIGHT_MAX_WAYS * 2)
+      : [];
     lastWayAt = currentWayId !== null ? Date.now() : 0;
     warningSources = Array.isArray(cached.warnings)
       ? cached.warnings.filter(src => src && typeof src.type === 'string').slice(0, 50).map(src => ({
@@ -1695,7 +1705,7 @@
     return { candidate, score: match.alignment + match.distance * 2 + (sameRoad ? 0 : 5) };
   }
 
-  function roadHighlightWayIds(elements, wayId, lat, lon, heading) {
+  function roadHighlightWayIds(elements, wayId, lat, lon, heading, history) {
     const ids = new Set();
     if (wayId === null || wayId === undefined) return ids;
     const byId = new Map();
@@ -1724,7 +1734,26 @@
       }
     };
     extend(heading, false);
-    extend((heading + 180) % 360, true);
+    let usedHistory = false;
+    let lastId = start.id;
+    if (Array.isArray(history)) {
+      for (let i = history.length - 1; i >= 0 && ids.size < ROAD_HIGHLIGHT_MAX_WAYS * 2 + 1; i--) {
+        const id = history[i];
+        if (id === start.id) continue;
+        if (ids.has(id)) {
+          usedHistory = true;
+          continue;
+        }
+        const way = byId.get(id);
+        if (!way) break;
+        const previous = byId.get(lastId);
+        if (previous && !waysConnected(previous, way, ROAD_CONTINUATION_GAP_M)) break;
+        usedHistory = true;
+        ids.add(id);
+        lastId = id;
+      }
+    }
+    if (!usedHistory) extend((heading + 180) % 360, true);
     return ids;
   }
 
@@ -1764,10 +1793,21 @@
     return runs;
   }
 
+  function cameraMapApplies(el, heading, elements) {
+    if (heading === null || heading === undefined || isNaN(heading)) return true;
+    const list = elements || mapElements;
+    const nearest = nearestWayToPoint(list, el.lat, el.lon);
+    const cameraWayId = nearest && nearest.distance <= CAMERA_WAY_MAX_DISTANCE_M ? nearest.way.id : currentWayId;
+    const dir = cameraDirectionInfo(el.tags || {}, list, el.lat, el.lon, cameraWayId);
+    return cameraDirectionDecision({ type: 'camera', lat: el.lat, lon: el.lon, dir, wayId: cameraWayId }, heading).ok;
+  }
+
   function drawMap() {
     if (mapCenter.lat === null) return;
     while (mapRoads.firstChild) mapRoads.removeChild(mapRoads.firstChild);
-    const highlightIds = roadHighlightWayIds(mapElements, currentWayId, mapCenter.lat, mapCenter.lon, getTravelHeading(mapCenter.lat, mapCenter.lon));
+    const travelHeading = getTravelHeading(mapCenter.lat, mapCenter.lon);
+    const hasTravelHeading = travelHeading !== null && !isNaN(travelHeading);
+    const highlightIds = roadHighlightWayIds(mapElements, currentWayId, mapCenter.lat, mapCenter.lon, travelHeading, drivenWayIds);
     let pointCount = 0;
     const visibleRadiusM = mapViewRadiusM * 1.35;
     outer: for (const el of mapElements) {
@@ -1793,6 +1833,7 @@
       if (el.type !== 'node' || !isFinite(el.lat) || !isFinite(el.lon)) continue;
       if (warningTypesFromTags(el.tags || {}).indexOf('camera') === -1) continue;
       if (distM(mapCenter.lat, mapCenter.lon, el.lat, el.lon) > visibleRadiusM) continue;
+      if (!cameraMapApplies(el, hasTravelHeading ? travelHeading : null)) continue;
       const point = mapPoint(el).split(',');
       const icon = document.createElementNS(SVG_NS, 'g');
       icon.setAttribute('class', 'mapCamera');
@@ -1922,18 +1963,19 @@
     return { headings: unique, raw };
   }
 
-  function signDirectionInfo(tags, elements, wayId, lat, lon, entry) {
+  function signDirectionInfo(tags, elements, wayId, lat, lon, entry, linkGeometry) {
     const way = wayId === null || wayId === undefined
       ? null
       : elements.find(el => el.type === 'way' && el.id === wayId);
     const wayBearing = way ? wayRawBearingAt(way, lat, lon) : null;
     if (tags && tags['hud:source'] === 'vayla-wfs') {
-      if (wayBearing === null || wayBearing === undefined || isNaN(wayBearing)) return null;
+      const linkBearing = wfsLinkBearingAt(linkGeometry, lat, lon);
+      const wfsBearing = linkBearing !== null ? linkBearing : wayBearing;
+      if (wfsBearing === null || wfsBearing === undefined || isNaN(wfsBearing)) return null;
       const liiksuunta = Number(tags['hud:liiksuunta']);
       if (liiksuunta !== 3 && liiksuunta !== 4) return null;
-      const canonical = ((wayBearing % 180) + 180) % 180;
       return {
-        headings: [(canonical + (liiksuunta === 4 ? 180 : 0)) % 360],
+        headings: [(wfsBearing + (liiksuunta === 4 ? 180 : 0)) % 360],
         source: 'vayla:liiksuunta'
       };
     }
@@ -2442,7 +2484,7 @@
     const currentWay = elements.find(el => el.type === 'way' && el.id === wayId);
     const routeWays = matchWays || signMatchWays(elements, currentWay);
     const stats = {
-      candidates: 0, noCurrentWay: 0, noMatch: 0, tooFar: 0, duplicate: 0, kept: 0, wayRestrictions: 0,
+      candidates: 0, noCurrentWay: 0, noMatch: 0, offRoute: 0, tooFar: 0, duplicate: 0, kept: 0, wayRestrictions: 0,
       nearestWayM: null, nearestWayId: null, samples: []
     };
     for (const el of elements) {
@@ -2461,6 +2503,10 @@
       if (el.type === 'node') match = nearbySignWayMatch(elements, currentWay, near.lat, near.lon, routeWays);
       if (el.type === 'node' && !match) {
         stats.noMatch++;
+        continue;
+      }
+      if (el.type === 'node' && !wfsSignOnRoute(el, elements, routeWays)) {
+        stats.offRoute++;
         continue;
       }
       const onWayM = el.type === 'node' ? (match ? match.distance : null) : 0;
@@ -2493,7 +2539,7 @@
           : null;
         const signDir = type === 'camera'
           ? null
-          : signDirectionInfo(tags, elements, el.type === 'node' && match ? match.wayId : null, near.lat, near.lon, item.entry);
+          : signDirectionInfo(tags, elements, el.type === 'node' && match ? match.wayId : null, near.lat, near.lon, item.entry, el.linkGeometry);
         const dirKey = signDirectionKey(signDir);
         const duplicate = sources.some(s => s.type === type && s.lat === near.lat && s.lon === near.lon && s.dirKey === dirKey);
         if (duplicate) {
@@ -2516,7 +2562,7 @@
       }
     }
     lastSignCollect += ' w:c' + stats.candidates + '/k' + sources.length + '/nm' + stats.noMatch +
-      '/tf' + stats.tooFar + '/rw' + routeWays.length;
+      '/or' + stats.offRoute + '/tf' + stats.tooFar + '/rw' + routeWays.length;
     if (stats.candidates && !sources.length) {
       debugLog('sign_collect', Object.assign({ reason: 'warning_empty', wayId, stats }, debugState()));
     }
@@ -2528,7 +2574,7 @@
     const currentWay = elements.find(el => el.type === 'way' && el.id === wayId);
     const routeWays = matchWays || signMatchWays(elements, currentWay);
     const stats = {
-      candidates: 0, noCurrentWay: 0, noMatch: 0, tooFar: 0, duplicate: 0, kept: 0, wayRestrictions: 0,
+      candidates: 0, noCurrentWay: 0, noMatch: 0, offRoute: 0, tooFar: 0, duplicate: 0, kept: 0, wayRestrictions: 0,
       nearestWayM: null, nearestWayId: null, samples: []
     };
     const addSource = (type, lat, lon, onWayM, sourceWayId, signDir, wayLevel) => {
@@ -2566,6 +2612,10 @@
         stats.noMatch++;
         continue;
       }
+      if (!wfsSignOnRoute(el, elements, routeWays)) {
+        stats.offRoute++;
+        continue;
+      }
       if (stats.nearestWayM === null || match.distance < stats.nearestWayM) {
         stats.nearestWayM = Math.round(match.distance);
         stats.nearestWayId = match.wayId;
@@ -2585,7 +2635,7 @@
         continue;
       }
       for (const item of entries) {
-        const signDir = signDirectionInfo(tags, elements, match.wayId, el.lat, el.lon, item.entry);
+        const signDir = signDirectionInfo(tags, elements, match.wayId, el.lat, el.lon, item.entry, el.linkGeometry);
         addSource(item.type, el.lat, el.lon, match.distance, match.wayId, signDir, false);
       }
     }
@@ -2597,7 +2647,7 @@
       }
     }
     lastSignCollect += ' p:c' + stats.candidates + '/k' + sources.length + '/nm' + stats.noMatch +
-      '/tf' + stats.tooFar + '/rw' + routeWays.length;
+      '/or' + stats.offRoute + '/tf' + stats.tooFar + '/rw' + routeWays.length;
     if (stats.candidates && !sources.length) {
       debugLog('sign_collect', Object.assign({ reason: 'prohibition_empty', wayId, stats }, debugState()));
     }
@@ -2824,6 +2874,10 @@
     if (way) {
       lastWayAt = now;
       if (currentWayId !== way.id) {
+        if (currentWayId !== null && drivenWayIds[drivenWayIds.length - 1] !== currentWayId) {
+          drivenWayIds.push(currentWayId);
+          if (drivenWayIds.length > ROAD_HIGHLIGHT_MAX_WAYS * 2) drivenWayIds.shift();
+        }
         currentWayId = way.id;
         candidateWayId = null;
         candidateWaySince = 0;
@@ -3298,6 +3352,85 @@
     };
   }
 
+  async function fetchWfsJson(params) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), WFS_FETCH_TIMEOUT_MS) : null;
+    try {
+      const res = await fetch(WFS_ENDPOINT + '?' + params.toString(), {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      if (!res.ok) {
+        const err = new Error('HTTP ' + res.status);
+        err.status = res.status;
+        throw err;
+      }
+      try {
+        return await res.json();
+      } catch (parseError) {
+        const err = new Error('NON_JSON');
+        err.status = res.status >= 400 ? res.status : 502;
+        throw err;
+      }
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
+  }
+
+  function parseWfsLinkGeometries(data) {
+    const map = new Map();
+    if (!data || !Array.isArray(data.features)) return map;
+    for (const feature of data.features) {
+      const props = feature && feature.properties || {};
+      const linkId = props.link_id === undefined || props.link_id === null ? '' : String(props.link_id);
+      const geom = feature && feature.geometry;
+      if (!linkId || !geom) continue;
+      const lines = geom.type === 'LineString' ? [geom.coordinates] :
+        (geom.type === 'MultiLineString' && Array.isArray(geom.coordinates) ? geom.coordinates : []);
+      for (const line of lines) {
+        if (!Array.isArray(line)) continue;
+        const points = [];
+        for (const coord of line) {
+          if (!Array.isArray(coord) || coord.length < 2) continue;
+          const lon = Number(coord[0]);
+          const lat = Number(coord[1]);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) points.push({ lat, lon });
+        }
+        if (points.length >= 2) map.set(linkId, points);
+      }
+    }
+    return map;
+  }
+
+  async function fetchWfsLinkGeometries(linkIds) {
+    const map = new Map();
+    const unique = [];
+    for (const id of linkIds || []) {
+      const value = String(id || '');
+      if (value && unique.indexOf(value) === -1) unique.push(value);
+    }
+    for (let i = 0; i < unique.length; i += WFS_LINK_BATCH_SIZE) {
+      const batch = unique.slice(i, i + WFS_LINK_BATCH_SIZE);
+      const cql = 'link_id IN (' + batch.map(id => "'" + id.replace(/'/g, "''") + "'").join(',') + ')';
+      const params = new URLSearchParams({
+        service: 'WFS',
+        version: '2.0.0',
+        request: 'GetFeature',
+        typeNames: WFS_LINK_LAYER,
+        outputFormat: 'application/json',
+        srsName: 'EPSG:4326',
+        propertyName: 'link_id,geom',
+        CQL_FILTER: cql
+      });
+      try {
+        const data = await fetchWfsJson(params);
+        const parsed = parseWfsLinkGeometries(data);
+        for (const [id, geometry] of parsed) map.set(id, geometry);
+      } catch (e) {}
+    }
+    return map;
+  }
+
   async function fetchFinnishSigns(lat, lon) {
     const bbox = wfsBbox(lat, lon);
     const params = new URLSearchParams({
@@ -3310,32 +3443,90 @@
       bbox,
       propertyName: WFS_PROPERTY_NAMES
     });
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), WFS_FETCH_TIMEOUT_MS) : null;
     const startedAt = Date.now();
-    try {
-      const res = await fetch(WFS_ENDPOINT + '?' + params.toString(), {
-        cache: 'no-store',
-        signal: controller ? controller.signal : undefined
-      });
-      if (!res.ok) {
-        const err = new Error('HTTP ' + res.status);
-        err.status = res.status;
-        throw err;
-      }
-      let data;
-      try {
-        data = await res.json();
-      } catch (parseError) {
-        const err = new Error('NON_JSON');
-        err.status = res.status >= 400 ? res.status : 502;
-        throw err;
-      }
-      const parsed = parseWfsSignNodes(data);
-      return Object.assign({ elapsedMs: Date.now() - startedAt, bbox }, parsed);
-    } finally {
-      if (timeoutId !== null) clearTimeout(timeoutId);
+    const data = await fetchWfsJson(params);
+    const parsed = parseWfsSignNodes(data);
+    const linkIds = [];
+    for (const node of parsed.nodes) {
+      const id = node.tags && node.tags['hud:link_id'];
+      if (id && linkIds.indexOf(id) === -1) linkIds.push(id);
     }
+    let linkGeometryCount = 0;
+    if (linkIds.length) {
+      try {
+        const linkMap = await fetchWfsLinkGeometries(linkIds);
+        for (const node of parsed.nodes) {
+          const id = node.tags && node.tags['hud:link_id'];
+          const geometry = id ? linkMap.get(id) : null;
+          if (geometry) {
+            node.linkGeometry = geometry;
+            linkGeometryCount++;
+          }
+        }
+      } catch (e) {}
+    }
+    return Object.assign({ elapsedMs: Date.now() - startedAt, bbox, linkGeometryCount }, parsed);
+  }
+
+  function wfsLinkBearingAt(linkGeometry, lat, lon) {
+    if (!Array.isArray(linkGeometry) || linkGeometry.length < 2) return null;
+    const match = roadSegmentMatch({ geometry: linkGeometry, tags: {} }, lat, lon, null);
+    return match && match.distance <= SIGN_WAY_BEARING_MAX_DISTANCE_M ? match.bearing : null;
+  }
+
+  function linkSegmentAt(geometry, lat, lon) {
+    if (!Array.isArray(geometry) || geometry.length < 2) return null;
+    const metersPerLat = 111320;
+    const metersPerLon = 111320 * Math.cos(lat * Math.PI / 180);
+    const px = lon * metersPerLon;
+    const py = lat * metersPerLat;
+    let best = null;
+    for (let i = 1; i < geometry.length; i++) {
+      const a = geometry[i - 1];
+      const b = geometry[i];
+      const ax = a.lon * metersPerLon;
+      const ay = a.lat * metersPerLat;
+      const vx = b.lon * metersPerLon - ax;
+      const vy = b.lat * metersPerLat - ay;
+      const len2 = vx * vx + vy * vy;
+      const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2)) : 0;
+      const distance = Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+      if (!best || distance < best.distance) best = { a, b, t, distance };
+    }
+    return best;
+  }
+
+  function nearestWayToPoint(elements, lat, lon) {
+    let best = null;
+    for (const el of elements || []) {
+      if (!el || el.type !== 'way' || !el.geometry || el.geometry.length < 2) continue;
+      const distance = wayPointDistanceM(el, lat, lon);
+      if (!Number.isFinite(distance)) continue;
+      if (!best || distance < best.distance) best = { way: el, distance };
+    }
+    return best;
+  }
+
+  function wfsSignOnRoute(el, elements, routeWays) {
+    if (!isWfsSignNode(el) || !Array.isArray(el.linkGeometry) || el.linkGeometry.length < 2) return true;
+    const segment = linkSegmentAt(el.linkGeometry, el.lat, el.lon);
+    if (!segment) return true;
+    const midLat = segment.a.lat + segment.t * (segment.b.lat - segment.a.lat);
+    const midLon = segment.a.lon + segment.t * (segment.b.lon - segment.a.lon);
+    const routeIds = new Set((routeWays || []).map(way => way.id));
+    const maxDistance = Math.max(WARN_WAY_MAX_DISTANCE_M, PROHIBITION_WAY_MAX_DISTANCE_M);
+    let nearestAny = null;
+    let nearestRoute = null;
+    for (const way of elements || []) {
+      if (!way || way.type !== 'way' || !way.geometry || way.geometry.length < 2) continue;
+      const distance = wayPointDistanceM(way, midLat, midLon);
+      if (!Number.isFinite(distance)) continue;
+      if (!nearestAny || distance < nearestAny.distance) nearestAny = { way, distance };
+      if (routeIds.has(way.id) && (!nearestRoute || distance < nearestRoute.distance)) nearestRoute = { way, distance };
+    }
+    if (!nearestAny || nearestAny.distance > maxDistance) return true;
+    if (!nearestRoute || nearestRoute.distance > maxDistance) return false;
+    return nearestRoute.distance <= nearestAny.distance + 2;
   }
 
   function isWfsSignNode(el) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.9 — 2026-12-26
+
+### Fixed
+- Backward minimap road highlight now follows the driven route through turns instead of falling back to a straight reverse heading.
+- Digiroad WFS signs now use the linked Digiroad road geometry for driving direction and are ignored when they belong to a side road rather than the current route.
+- Minimap camera markers now hide cameras that monitor the opposite travel direction.
+
 ## 0.1.8 — 2026-12-26
 
 ### Added

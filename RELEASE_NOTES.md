@@ -1,17 +1,14 @@
-# HUD v0.1.8
+# HUD v0.1.9
 
-Digiroad sign support and backward minimap road highlight.
+Minimap road highlight, Digiroad sign direction, and camera marker fixes.
 
 Live app: https://hyotynen.github.io/hud/
 
-## Added
-
-- In Finland, warning and prohibition signs are now loaded from Väylävirasto/Fintraffic Digiroad WFS, with OpenStreetMap fallback. Elsewhere OpenStreetMap remains the sign source.
-- Added Finnish Digiroad warning and prohibition sign mappings and artwork, including direction-aware signs.
-
 ## Fixed
 
-- The minimap road highlight now continues along connected real OSM ways both ahead and behind the vehicle across way boundaries. It highlights real mapped roads only and never draws a synthetic road.
+- The backward minimap road highlight now follows the actually driven route through turns instead of falling back to a straight reverse heading.
+- Digiroad WFS signs now use the linked Digiroad road geometry for driving direction and are ignored when they belong to a side road rather than the current route.
+- Minimap camera markers now hide cameras that monitor the opposite travel direction.
 
 ## Notes
 
