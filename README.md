@@ -1,6 +1,6 @@
 # HUD
 
-**Version 0.1.7**
+**Version 0.1.8**
 
 **Live app:** https://hyotynen.github.io/hud/
 
@@ -28,11 +28,12 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - Automatic left/right-hand traffic camera filtering using embedded region polygons.
 - Manual driving-side override.
 - Warning signs and prohibition signs rendered as images.
+- In Finland, warning and prohibition signs come from Digiroad WFS with OpenStreetMap fallback; elsewhere OpenStreetMap is used.
 
 ### Map and driving view
 - Minimal live minimap with current road and vehicle position.
 - North-up and heading-up map modes.
-- Current-road highlighting that continues along connected real roads across OSM way boundaries.
+- Current-road highlighting that continues along connected real roads ahead and behind across OSM way boundaries.
 - Camera markers on the minimap using the same visual language as camera alerts.
 - High-contrast, distraction-reduced layout for landscape and portrait screens.
 
@@ -99,6 +100,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ```text
 .
 ├── index.html              # HUD application
+├── finland-polygons.js     # Country boundary for Finland sign-source selection
 ├── settings.html           # Settings screen
 ├── install.js              # Custom PWA install flow
 ├── manifest.json           # PWA manifest
@@ -122,9 +124,11 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ## Data sources
 
 - **Map, speed-limit, road, and camera data:** OpenStreetMap contributors, queried through public Overpass API endpoints.
+- **Road-sign warnings and prohibitions in Finland:** Väylävirasto/Fintraffic Digiroad WFS, with OpenStreetMap fallback.
+- **Finland source-selection boundary:** derived from OpenStreetMap data.
 - **Weather:** Open-Meteo.
 - **Left/right-hand traffic polygons:** derived from Natural Earth data.
-- **Road-sign artwork:** Väylävirasto / Finnish Transport Infrastructure Agency, released under CC0.
+- **Road-sign artwork:** Väylävirasto / Finnish Transport Infrastructure Agency (CC0) and Wikimedia Commons public-domain Finnish prohibition-sign files.
 - **Fonts:** Orbitron, Archivo Black, Fredoka, Lora, Inter, Space Grotesk, and JetBrains Mono under the SIL Open Font License.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence details.

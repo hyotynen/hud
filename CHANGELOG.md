@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8 — 2026-12-26
+
+### Added
+- In Finland, warning and prohibition signs are loaded from Väylävirasto/Fintraffic Digiroad WFS, with OpenStreetMap fallback. Elsewhere OpenStreetMap remains the sign source.
+- Added Finnish Digiroad warning and prohibition sign mappings and artwork, including direction-aware signs.
+
+### Fixed
+- The minimap road highlight now continues along connected real OSM ways both ahead and behind the vehicle instead of stopping at the next way boundary or only following the forward direction.
+
 ## 0.1.7 — 2026-12-22
 
 ### Changed

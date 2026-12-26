@@ -1,14 +1,17 @@
-# HUD v0.1.7
+# HUD v0.1.8
 
-Variant cleanup, privacy cleanup, and minimap highlight fix.
+Digiroad sign support and backward minimap road highlight.
 
 Live app: https://hyotynen.github.io/hud/
 
-## Changed
+## Added
 
-- The tested `v1n` fetch policy is now the only built-in policy. Experimental variant selection and old variant definitions were removed.
-- GPS trace recording was removed, and the GPS trace controls were removed from Settings. HUD no longer stores GPS samples or fetch events.
-- The minimap road highlight now continues along connected real OSM ways ahead across way boundaries. It highlights real mapped roads only and never draws a synthetic road.
+- In Finland, warning and prohibition signs are now loaded from Väylävirasto/Fintraffic Digiroad WFS, with OpenStreetMap fallback. Elsewhere OpenStreetMap remains the sign source.
+- Added Finnish Digiroad warning and prohibition sign mappings and artwork, including direction-aware signs.
+
+## Fixed
+
+- The minimap road highlight now continues along connected real OSM ways both ahead and behind the vehicle across way boundaries. It highlights real mapped roads only and never draws a synthetic road.
 
 ## Notes
 

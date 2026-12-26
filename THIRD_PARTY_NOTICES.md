@@ -4,10 +4,10 @@ This project includes or uses the following third-party assets and data.
 
 ## Road-sign artwork
 
-The SVG and PNG sign assets in `signs/` are based on Finnish road-sign artwork from Väylävirasto / the Finnish Transport Infrastructure Agency and are released under CC0 1.0 Universal.
+The SVG and PNG sign assets in `signs/` are based on Finnish road-sign artwork from Väylävirasto / the Finnish Transport Infrastructure Agency and are released under CC0 1.0 Universal. Additional Finnish prohibition-sign SVGs and a C30 PNG rendering were obtained from Wikimedia Commons, where they are marked public domain (Republic of Finland).
 
 - Licence text: `signs/LICENSE-vayla.txt`
-- Source: Väylävirasto road-sign material
+- Source: Väylävirasto road-sign material and Wikimedia Commons
 
 ## Fonts
 
@@ -25,9 +25,10 @@ Included font families:
 
 ## Map data
 
-Map, speed-limit, road, warning-sign, and camera data is derived from OpenStreetMap.
+Map, speed-limit, road, warning-sign, and camera data is derived from OpenStreetMap. In Finland, road-sign warnings and prohibitions are derived from Väylävirasto/Fintraffic Digiroad WFS data when available. The country boundary used for Finland source selection is derived from OpenStreetMap data.
 
 - © OpenStreetMap contributors
+- Väylävirasto/Fintraffic Digiroad WFS (`avoinapi.vaylapilvi.fi`)
 - Data licence: Open Database License (ODbL)
 - https://www.openstreetmap.org/copyright
 
