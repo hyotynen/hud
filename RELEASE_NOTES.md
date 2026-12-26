@@ -1,14 +1,12 @@
-# HUD v0.1.9
+# HUD v0.1.10
 
-Minimap road highlight, Digiroad sign direction, and camera marker fixes.
+Minimap route-history fix for turns at intersections.
 
 Live app: https://hyotynen.github.io/hud/
 
 ## Fixed
 
-- The backward minimap road highlight now follows the actually driven route through turns instead of falling back to a straight reverse heading.
-- Digiroad WFS signs now use the linked Digiroad road geometry for driving direction and are ignored when they belong to a side road rather than the current route.
-- Minimap camera markers now hide cameras that monitor the opposite travel direction.
+- Backward minimap highlight no longer records a transient straight-ahead way at an intersection when the vehicle actually turns onto another road. Only ways with real driven progress are added to the route history.
 
 ## Notes
 

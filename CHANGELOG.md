@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10 — 2026-12-26
+
+### Fixed
+- Backward minimap highlight no longer records a transient straight-ahead way at an intersection when the vehicle actually turns onto another road. Only ways with real driven progress are added to the route history.
+
 ## 0.1.9 — 2026-12-26
 
 ### Fixed
