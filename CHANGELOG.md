@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.11 — 2026-12-27
+
+### Fixed
+- Camera-surveillance traffic signs (`I15`/`I16`) no longer create camera warnings or minimap markers. Only actual camera objects trigger camera warnings, including while driving below the speed limit and on the minimap.
+
 ## 0.1.10 — 2026-12-26
 
 ### Fixed

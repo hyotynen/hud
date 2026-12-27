@@ -182,7 +182,7 @@
 </head>
 <body>
 <button id="wakeBtn" type="button" aria-label="Keep screen awake">Keep awake</button>
-<a id="settingsBtn" href="settings.html?v=0.1.10" aria-label="Settings">
+<a id="settingsBtn" href="settings.html?v=0.1.11" aria-label="Settings">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96a7.6 7.6 0 0 0-1.62-.94L14.4 2.81a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41L9.25 5.35a7.6 7.6 0 0 0-1.62.94L5.24 5.33c-.22-.08-.47 0-.59.22L2.73 8.87c-.11.2-.06.47.12.61l2.03 1.58c-.04.3-.06.62-.06.94s.02.64.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.23.41.47.41h3.84c.24 0 .43-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.11-.2.06-.47-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>
 </a>
 
@@ -507,7 +507,7 @@
   const OVERPASS_HEALTH = createOverpassHealth();
   const OVERPASS_AUX_HEALTH = createOverpassHealth();
   let overpassEndpointIndex = 0;
-  const BUILD_ID = '0.1.10';
+  const BUILD_ID = '0.1.11';
   const MIN_INTERVAL_MS = ACTIVE_VARIANT.MIN_INTERVAL_MS;
   const RETRY_INTERVAL_MS = ACTIVE_VARIANT.RETRY_INTERVAL_MS;
   const NO_WAY_RETRY_MS = 5000;
@@ -541,7 +541,7 @@
   const WFS_PROPERTY_NAMES = 'geom,tyyppi,arvo,liiksuunta,link_id,sijainti_m,tila,vanhakoodi';
   const WFS_LINK_BATCH_SIZE = 40;
   const STORAGE_KEY = 'hud.map.cache.v1';
-  const STORAGE_VERSION = 3;
+  const STORAGE_VERSION = 4;
   const STORAGE_MAX_ELEMENTS = 1200;
   const STORAGE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
   const MAP_MIN_VIEW_RADIUS_M = 120;
@@ -2419,7 +2419,6 @@
     for (const entry of trafficSignValues(tags)) {
       let type = WARNING_CODE_TAGS[entry.base] || WARNING_CODE_TAGS[entry.code];
       if (!type && /^fi:1\d\d/.test(entry.code)) type = 'generic';
-      if (!type && /(^|:)i15$|(^|:)i16$/.test(entry.code)) type = 'camera';
       if (type) entries.push({ type, entry });
     }
     if (tags.hazard) {
@@ -3036,7 +3035,6 @@
       'node(around:' + radius + ',' + lat + ',' + lon + ')["surveillance:type"=camera];' +
       'node(around:' + radius + ',' + lat + ',' + lon + ')["surveillance"="camera"];' +
       'node(around:' + radius + ',' + lat + ',' + lon + ')["camera:type"];' +
-      'node(around:' + radius + ',' + lat + ',' + lon + ')["traffic_sign"~"I15|I16",i];' +
       ');out tags geom;';
   }
 
@@ -3047,7 +3045,6 @@
       'node(around:' + radius + ',' + lat + ',' + lon + ')["surveillance:type"=camera];' +
       'node(around:' + radius + ',' + lat + ',' + lon + ')["surveillance"="camera"];' +
       'node(around:' + radius + ',' + lat + ',' + lon + ')["camera:type"];' +
-      'node(around:' + radius + ',' + lat + ',' + lon + ')["traffic_sign"~"I15|I16",i];' +
       'node(around:' + radius + ',' + lat + ',' + lon + ')[traffic_sign];' +
       'node(around:' + radius + ',' + lat + ',' + lon + ')["traffic_sign:2"];' +
       'node(around:' + radius + ',' + lat + ',' + lon + ')["traffic_sign:3"];' +
@@ -3594,14 +3591,10 @@
   function isCameraNode(el) {
     if (!el || el.type !== 'node') return false;
     const tags = el.tags || {};
-    if (tags.highway === 'speed_camera' ||
+    return tags.highway === 'speed_camera' ||
       tags['surveillance:type'] === 'camera' ||
       tags.surveillance === 'camera' ||
-      tags['camera:type']) return true;
-    for (const entry of trafficSignValues(tags)) {
-      if (/(^|:)i15$|(^|:)i16$/.test(entry.code)) return true;
-    }
-    return false;
+      !!tags['camera:type'];
   }
 
   function isOsmSignNode(el) {

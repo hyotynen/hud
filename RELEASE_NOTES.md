@@ -1,12 +1,12 @@
-# HUD v0.1.10
+# HUD v0.1.11
 
-Minimap route-history fix for turns at intersections.
+Camera warnings now come only from actual camera objects.
 
 Live app: https://hyotynen.github.io/hud/
 
 ## Fixed
 
-- Backward minimap highlight no longer records a transient straight-ahead way at an intersection when the vehicle actually turns onto another road. Only ways with real driven progress are added to the route history.
+- Camera-surveillance traffic signs (`I15`/`I16`) no longer create camera warnings or minimap markers. Only actual cameras trigger the camera warning, including while driving below the speed limit and on the minimap.
 
 ## Notes
 

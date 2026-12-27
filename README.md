@@ -1,6 +1,6 @@
 # HUD
 
-**Version 0.1.10**
+**Version 0.1.11**
 
 **Live app:** https://hyotynen.github.io/hud/
 
