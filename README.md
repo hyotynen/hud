@@ -93,10 +93,12 @@ Open `http://localhost:8080/`. For geolocation on a phone, serve the app over HT
 Requirements: Linux with Docker and Docker Compose, plus `curl` and `tar`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hyotynen/hud/main/server/install.sh | bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/hyotynen/hud/feature/navigation/server/install.sh)"
 # or, from a checkout:
 server/install.sh
 ```
+
+Prefix the one-liner with `sudo` if the current user cannot access Docker. The `bash -c` form keeps standard input attached to the terminal so the installer prompts work when copied directly from GitHub.
 
 The installer prompts for the install directory, HTTP port and bind address, HUD version, Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. The default map data is Finland from Geofabrik; the first Valhalla tile build can take a while.
 

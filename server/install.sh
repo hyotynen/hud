@@ -128,7 +128,7 @@ if ! docker info >/dev/null 2>&1; then
   die "Cannot talk to the Docker daemon. Run as root or add this user to the docker group."
 fi
 
-SCRIPT_PATH="${BASH_SOURCE[0]}"
+SCRIPT_PATH="${BASH_SOURCE[0]:-}"
 SCRIPT_DIR=""
 if [ -f "$SCRIPT_PATH" ]; then
   SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd || true)"
@@ -473,8 +473,13 @@ COMPOSE
 } > "$ENV_FILE.tmp"
 mv -f "$ENV_FILE.tmp" "$ENV_FILE"
 
-if [ -f "$SCRIPT_PATH" ] && [ "$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd)/$(basename -- "$SCRIPT_PATH")" != "$INSTALL_DIR/install.sh" ]; then
-  cp "$SCRIPT_PATH" "$INSTALL_DIR/install.sh" 2>/dev/null || true
+if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
+  if [ "$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd)/$(basename -- "$SCRIPT_PATH")" != "$INSTALL_DIR/install.sh" ]; then
+    cp "$SCRIPT_PATH" "$INSTALL_DIR/install.sh" 2>/dev/null || true
+    chmod +x "$INSTALL_DIR/install.sh" 2>/dev/null || true
+  fi
+elif [ -n "${BASH_EXECUTION_STRING:-}" ]; then
+  printf '%s\n' "$BASH_EXECUTION_STRING" > "$INSTALL_DIR/install.sh" 2>/dev/null || true
   chmod +x "$INSTALL_DIR/install.sh" 2>/dev/null || true
 fi
 
@@ -542,5 +547,9 @@ log "HUD is ready"
 printf '  App URL:      %s/\n' "$BASE_URL"
 printf '  Route API:    %s/valhalla/route\n' "$BASE_URL"
 printf '  Install dir:  %s\n' "$INSTALL_DIR"
-printf '  Rerun update: %s/install.sh\n' "$INSTALL_DIR"
+if [ -x "$INSTALL_DIR/install.sh" ]; then
+  printf '  Rerun update: %s/install.sh\n' "$INSTALL_DIR"
+else
+  printf '  Rerun update: run the same installer one-liner again\n'
+fi
 printf '\nNote: browser geolocation requires HTTPS (or localhost). Put an HTTPS reverse proxy in front of this port for phone use.\n'
