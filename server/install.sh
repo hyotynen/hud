@@ -1,0 +1,546 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO="${HUD_REPO:-hyotynen/hud}"
+API_BASE="${HUD_API_BASE:-https://api.github.com}"
+ARCHIVE_BASE="${HUD_ARCHIVE_BASE:-https://github.com}"
+FINLAND_URL="https://download.geofabrik.de/europe/finland-latest.osm.pbf"
+ASSUME_YES=0
+DIR_FLAG=""
+PORT_FLAG=""
+BIND_FLAG=""
+
+log() { printf '\n==> %s\n' "$*"; }
+warn() { printf 'Warning: %s\n' "$*" >&2; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Install or update HUD with a self-hosted Valhalla routing server.
+
+Usage:
+  server/install.sh [options]
+
+Options:
+  -y, --yes        Accept all defaults (useful for updates and automation)
+      --dir DIR    Install directory
+      --port PORT  HTTP port exposed by the HUD container
+      --bind IP    Host address to bind (0.0.0.0 or 127.0.0.1)
+  -h, --help       Show this help
+
+Environment overrides:
+  HUD_VERSION, VALHALLA_TILE_URLS, HUD_UPDATE_APP, HUD_UPDATE_IMAGES,
+  VALHALLA_BUILD_ELEVATION, VALHALLA_BUILD_ADMINS,
+  VALHALLA_BUILD_TIME_ZONES, VALHALLA_WAIT_SECONDS, HUD_ASSET_URL
+EOF
+}
+
+require_cmd() {
+  command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
+}
+
+ask() {
+  local out_var="$1" prompt_text="$2" default_value="$3" input=""
+  if [ "$ASSUME_YES" = "1" ]; then
+    printf -v "$out_var" '%s' "$default_value"
+    return
+  fi
+  read -r -p "$prompt_text [$default_value]: " input || input=""
+  input="${input:-$default_value}"
+  printf -v "$out_var" '%s' "$input"
+}
+
+ask_yes_no() {
+  local out_var="$1" prompt_text="$2" default_answer="$3" input="" hint="[y/N]"
+  case "$default_answer" in y|Y) default_answer=y; hint="[Y/n]" ;; *) default_answer=n ;; esac
+  if [ "$ASSUME_YES" = "1" ]; then
+    printf -v "$out_var" '%s' "$default_answer"
+    return
+  fi
+  read -r -p "$prompt_text $hint: " input || input=""
+  input="${input:-$default_answer}"
+  case "$input" in
+    y|Y|yes|YES) printf -v "$out_var" '%s' y ;;
+    n|N|no|NO) printf -v "$out_var" '%s' n ;;
+    *) printf -v "$out_var" '%s' "$default_answer" ;;
+  esac
+}
+
+normalize_bool() {
+  case "${1,,}" in
+    true|1|yes|y|force) printf 'True' ;;
+    *) printf 'False' ;;
+  esac
+}
+
+bool_to_yn() {
+  if [ "$(normalize_bool "$1")" = "True" ]; then printf 'y'; else printf 'n'; fi
+}
+
+read_env_value() {
+  local key="$1" file="$2" line value=""
+  [ -f "$file" ] || { printf ''; return; }
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      "$key="*) value="${line#*=}" ;;
+    esac
+  done < "$file"
+  value="${value%\"}"
+  value="${value#\"}"
+  value="${value%\'}"
+  value="${value#\'}"
+  printf '%s' "$value"
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -y|--yes) ASSUME_YES=1; shift ;;
+    --dir)
+      [ $# -ge 2 ] || die "--dir requires a directory"
+      DIR_FLAG="$2"; shift 2 ;;
+    --dir=*) DIR_FLAG="${1#*=}"; shift ;;
+    --port)
+      [ $# -ge 2 ] || die "--port requires a number"
+      PORT_FLAG="$2"; shift 2 ;;
+    --port=*) PORT_FLAG="${1#*=}"; shift ;;
+    --bind)
+      [ $# -ge 2 ] || die "--bind requires an address"
+      BIND_FLAG="$2"; shift 2 ;;
+    --bind=*) BIND_FLAG="${1#*=}"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "Unknown option: $1 (use --help)" ;;
+  esac
+done
+
+require_cmd docker
+require_cmd curl
+require_cmd tar
+
+if docker compose version >/dev/null 2>&1; then
+  COMPOSE=(docker compose)
+elif command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE=(docker-compose)
+else
+  die "Docker Compose is required (docker compose or docker-compose)."
+fi
+
+if ! docker info >/dev/null 2>&1; then
+  die "Cannot talk to the Docker daemon. Run as root or add this user to the docker group."
+fi
+
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+SCRIPT_DIR=""
+if [ -f "$SCRIPT_PATH" ]; then
+  SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd || true)"
+fi
+
+if [ -n "$DIR_FLAG" ]; then
+  DEFAULT_DIR="$DIR_FLAG"
+elif [ -n "${HUD_DIR:-}" ]; then
+  DEFAULT_DIR="$HUD_DIR"
+elif [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/.env" ]; then
+  DEFAULT_DIR="$SCRIPT_DIR"
+elif [ "$(id -u)" -eq 0 ]; then
+  DEFAULT_DIR="/opt/hud"
+else
+  DEFAULT_DIR="$HOME/hud-server"
+fi
+
+log "HUD server installer"
+ask INSTALL_DIR "Install directory" "$DEFAULT_DIR"
+case "$INSTALL_DIR" in
+  "~") INSTALL_DIR="$HOME" ;;
+  "~/"*) INSTALL_DIR="$HOME/${INSTALL_DIR#~/}" ;;
+esac
+[ -n "$INSTALL_DIR" ] || die "Install directory cannot be empty."
+mkdir -p "$INSTALL_DIR" || die "Cannot create install directory: $INSTALL_DIR"
+INSTALL_DIR="$(cd -- "$INSTALL_DIR" && pwd)"
+ENV_FILE="$INSTALL_DIR/.env"
+EXISTING=0
+[ -f "$ENV_FILE" ] && EXISTING=1
+
+compose() {
+  ( cd "$INSTALL_DIR" && "${COMPOSE[@]}" --env-file "$ENV_FILE" -f "$INSTALL_DIR/docker-compose.yml" "$@" )
+}
+
+EXISTING_PORT="$(read_env_value HUD_PORT "$ENV_FILE")"
+EXISTING_BIND="$(read_env_value HUD_BIND "$ENV_FILE")"
+EXISTING_VERSION="$(read_env_value HUD_VERSION "$ENV_FILE")"
+EXISTING_URL="$(read_env_value VALHALLA_TILE_URLS "$ENV_FILE")"
+EXISTING_ELEVATION_RAW="$(read_env_value VALHALLA_BUILD_ELEVATION "$ENV_FILE")"
+EXISTING_ADMINS_RAW="$(read_env_value VALHALLA_BUILD_ADMINS "$ENV_FILE")"
+EXISTING_TIMEZONES_RAW="$(read_env_value VALHALLA_BUILD_TIME_ZONES "$ENV_FILE")"
+[ -n "$EXISTING_ELEVATION_RAW" ] || EXISTING_ELEVATION_RAW="False"
+[ -n "$EXISTING_ADMINS_RAW" ] || EXISTING_ADMINS_RAW="True"
+[ -n "$EXISTING_TIMEZONES_RAW" ] || EXISTING_TIMEZONES_RAW="True"
+EXISTING_ELEVATION="$(normalize_bool "$EXISTING_ELEVATION_RAW")"
+EXISTING_ADMINS="$(normalize_bool "$EXISTING_ADMINS_RAW")"
+EXISTING_TIMEZONES="$(normalize_bool "$EXISTING_TIMEZONES_RAW")"
+
+PORT="${PORT_FLAG:-${HUD_PORT:-${EXISTING_PORT:-8080}}}"
+BIND="${BIND_FLAG:-${HUD_BIND:-${EXISTING_BIND:-0.0.0.0}}}"
+case "$PORT" in
+  ''|*[!0-9]*) die "Port must be a number: $PORT" ;;
+esac
+[ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "Port must be between 1 and 65535: $PORT"
+case "$BIND" in
+  ''|*[!0-9A-Za-z.:_-]*) die "Invalid bind address: $BIND" ;;
+esac
+
+ask PORT "HTTP port" "$PORT"
+case "$PORT" in
+  ''|*[!0-9]*) die "Port must be a number: $PORT" ;;
+esac
+[ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "Port must be between 1 and 65535: $PORT"
+ask BIND "HTTP bind address (0.0.0.0 for LAN, 127.0.0.1 behind a proxy)" "$BIND"
+case "$BIND" in
+  ''|*[!0-9A-Za-z.:_-]*) die "Invalid bind address: $BIND" ;;
+esac
+
+APP_UPDATE_DEFAULT="${HUD_UPDATE_APP:-y}"
+case "$APP_UPDATE_DEFAULT" in n|N|no|NO) APP_UPDATE_DEFAULT=n ;; *) APP_UPDATE_DEFAULT=y ;; esac
+if [ "$EXISTING" = "1" ] && [ -f "$INSTALL_DIR/www/current/index.html" ]; then
+  ask_yes_no UPDATE_APP "Update HUD app" "$APP_UPDATE_DEFAULT"
+else
+  UPDATE_APP=y
+fi
+
+APP_REF="${HUD_VERSION:-${EXISTING_VERSION:-latest}}"
+if [ "$UPDATE_APP" = "y" ]; then
+  ask APP_REF "HUD version (latest or release tag)" "$APP_REF"
+  case "$APP_REF" in
+    ''|*[!0-9A-Za-z._/-]*) die "Invalid HUD version/ref: $APP_REF" ;;
+  esac
+fi
+
+TILES_PRESENT=0
+[ -f "$INSTALL_DIR/valhalla/valhalla_tiles.tar" ] && TILES_PRESENT=1
+
+if [ -n "${VALHALLA_TILE_URLS:-}" ]; then
+  if [ "$VALHALLA_TILE_URLS" = "$FINLAND_URL" ]; then
+    DATA_DEFAULT=1
+  else
+    DATA_DEFAULT=2
+  fi
+elif [ "$EXISTING" = "1" ] && [ "$TILES_PRESENT" = "1" ]; then
+  DATA_DEFAULT=3
+else
+  DATA_DEFAULT=1
+fi
+
+if [ "$ASSUME_YES" = "1" ]; then
+  DATA_CHOICE="$DATA_DEFAULT"
+else
+  cat <<EOF
+Valhalla map data:
+  1) Finland (Geofabrik: $FINLAND_URL)
+  2) Custom PBF URL(s)
+  3) Keep existing tiles (no download)
+EOF
+  read -r -p "Select [1/2/3] [default $DATA_DEFAULT]: " DATA_CHOICE || DATA_CHOICE=""
+  DATA_CHOICE="${DATA_CHOICE:-$DATA_DEFAULT}"
+fi
+
+case "$DATA_CHOICE" in
+  1) TILE_URLS="$FINLAND_URL" ;;
+  2)
+    TILE_URLS="${VALHALLA_TILE_URLS:-${EXISTING_URL:-$FINLAND_URL}}"
+    ask TILE_URLS "PBF URL(s), space-separated" "$TILE_URLS"
+    [ -n "$TILE_URLS" ] || die "At least one PBF URL is required."
+    for url in $TILE_URLS; do
+      case "$url" in
+        http://*|https://*) ;;
+        *) die "Invalid PBF URL: $url" ;;
+      esac
+    done
+    ;;
+  3)
+    [ "$TILES_PRESENT" = "1" ] || die "No existing Valhalla tiles found in $INSTALL_DIR/valhalla. Choose 1 or 2."
+    TILE_URLS=""
+    ;;
+  *) die "Invalid map data selection: $DATA_CHOICE" ;;
+esac
+
+REBUILD_TILES=0
+REDOWNLOAD_DATA=0
+if [ "$DATA_CHOICE" != "3" ]; then
+  if [ "$TILE_URLS" != "$EXISTING_URL" ]; then
+    REBUILD_TILES=1
+    REDOWNLOAD_DATA=1
+    if [ "$EXISTING" = "1" ]; then
+      log "Map data source changed; cached Valhalla tiles will be rebuilt."
+    fi
+  elif [ "$EXISTING" = "1" ] && [ "$TILES_PRESENT" = "1" ]; then
+    ask_yes_no REFRESH_DATA "Re-download map data and rebuild routing tiles now" "n"
+    if [ "$REFRESH_DATA" = "y" ]; then
+      REBUILD_TILES=1
+      REDOWNLOAD_DATA=1
+    fi
+  fi
+
+  if [ "${VALHALLA_BUILD_ELEVATION+x}" = x ]; then
+    DEFAULT_ELEVATION="$(normalize_bool "$VALHALLA_BUILD_ELEVATION")"
+  else
+    DEFAULT_ELEVATION="$EXISTING_ELEVATION"
+  fi
+  if [ "${VALHALLA_BUILD_ADMINS+x}" = x ]; then
+    DEFAULT_ADMINS="$(normalize_bool "$VALHALLA_BUILD_ADMINS")"
+  else
+    DEFAULT_ADMINS="$EXISTING_ADMINS"
+  fi
+  if [ "${VALHALLA_BUILD_TIME_ZONES+x}" = x ]; then
+    DEFAULT_TIMEZONES="$(normalize_bool "$VALHALLA_BUILD_TIME_ZONES")"
+  else
+    DEFAULT_TIMEZONES="$EXISTING_TIMEZONES"
+  fi
+
+  log "Valhalla build options"
+  ask_yes_no BUILD_ELEVATION_YN "Build elevation data (slower, larger)" "$(bool_to_yn "$DEFAULT_ELEVATION")"
+  ask_yes_no BUILD_ADMINS_YN "Build admin database (driving side, borders)" "$(bool_to_yn "$DEFAULT_ADMINS")"
+  ask_yes_no BUILD_TIMEZONES_YN "Build timezone database" "$(bool_to_yn "$DEFAULT_TIMEZONES")"
+  BUILD_ELEVATION="$(normalize_bool "$BUILD_ELEVATION_YN")"
+  BUILD_ADMINS="$(normalize_bool "$BUILD_ADMINS_YN")"
+  BUILD_TIMEZONES="$(normalize_bool "$BUILD_TIMEZONES_YN")"
+
+  if [ "$EXISTING" = "1" ] && { [ "$BUILD_ELEVATION" != "$EXISTING_ELEVATION" ] || [ "$BUILD_ADMINS" != "$EXISTING_ADMINS" ] || [ "$BUILD_TIMEZONES" != "$EXISTING_TIMEZONES" ]; }; then
+    REBUILD_TILES=1
+    log "Valhalla build options changed; routing tiles will be rebuilt."
+  fi
+else
+  BUILD_ELEVATION="$EXISTING_ELEVATION"
+  BUILD_ADMINS="$EXISTING_ADMINS"
+  BUILD_TIMEZONES="$EXISTING_TIMEZONES"
+fi
+
+IMAGES_DEFAULT="${HUD_UPDATE_IMAGES:-y}"
+case "$IMAGES_DEFAULT" in n|N|no|NO) IMAGES_DEFAULT=n ;; *) IMAGES_DEFAULT=y ;; esac
+if [ "$EXISTING" = "1" ]; then
+  ask_yes_no UPDATE_IMAGES "Update server container images (nginx and Valhalla)" "$IMAGES_DEFAULT"
+else
+  UPDATE_IMAGES="$IMAGES_DEFAULT"
+fi
+
+download_file() {
+  local url="$1" dest="$2"
+  curl -fL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 900 -o "$dest" "$url"
+}
+
+resolve_app_url() {
+  local requested="$1" candidate="$1" tried_v=0 api json="" url=""
+  if [ -n "${HUD_ASSET_URL:-}" ]; then
+    printf '%s' "$HUD_ASSET_URL"
+    return
+  fi
+  while :; do
+    if [ "$candidate" = "latest" ]; then
+      api="${API_BASE}/repos/${REPO}/releases/latest"
+    else
+      api="${API_BASE}/repos/${REPO}/releases/tags/${candidate}"
+    fi
+    json="$(curl -fsSL --max-time 20 -H 'Accept: application/vnd.github+json' "$api" 2>/dev/null || true)"
+    if [ -n "$json" ]; then
+      url="$(printf '%s\n' "$json" | sed -n 's/.*"browser_download_url": *"\([^"]*hud-[^"]*\.tar\.gz\)".*/\1/p' | head -n 1 || true)"
+    fi
+    if [ -n "$url" ]; then
+      printf '%s' "$url"
+      return
+    fi
+    if [ "$candidate" != "latest" ] && [ "${candidate#v}" = "$candidate" ] && [ "$tried_v" = "0" ]; then
+      candidate="v${candidate}"
+      tried_v=1
+      continue
+    fi
+    break
+  done
+  if [ "$candidate" = "latest" ]; then
+    printf '%s' "${ARCHIVE_BASE}/${REPO}/archive/refs/heads/main.tar.gz"
+  else
+    printf '%s' "${ARCHIVE_BASE}/${REPO}/archive/refs/tags/${candidate}.tar.gz"
+  fi
+}
+
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf "$WORK_DIR"' EXIT
+
+deploy_app() {
+  local ref="$1" url archive extract src timestamp dest version
+  log "Resolving HUD release ($ref)..."
+  url="$(resolve_app_url "$ref")"
+  [ -n "$url" ] || die "Could not resolve a HUD download URL."
+  log "Downloading HUD: $url"
+  archive="$WORK_DIR/hud.tar.gz"
+  download_file "$url" "$archive" || die "Failed to download HUD app."
+  tar -tzf "$archive" >/dev/null 2>&1 || die "Downloaded HUD file is not a valid tar.gz archive."
+  extract="$WORK_DIR/extract"
+  mkdir -p "$extract"
+  tar -xzf "$archive" -C "$extract" || die "Failed to extract HUD archive."
+  src="$(find "$extract" -maxdepth 3 -type f -name index.html -print -quit)"
+  [ -n "$src" ] || die "Downloaded HUD archive does not contain index.html."
+  src="$(dirname -- "$src")"
+  timestamp="$(date -u +%Y%m%d%H%M%S)"
+  dest="$INSTALL_DIR/www/releases/$timestamp"
+  mkdir -p "$dest"
+  cp -a "$src/." "$dest/"
+  ln -sfn "releases/$timestamp" "$INSTALL_DIR/www/current.next"
+  mv -Tf "$INSTALL_DIR/www/current.next" "$INSTALL_DIR/www/current"
+  version=""
+  if [ -f "$dest/VERSION" ]; then
+    version="$(tr -d '[:space:]' < "$dest/VERSION")"
+  fi
+  log "HUD installed${version:+ (version $version)}."
+
+  local releases=()
+  mapfile -t releases < <(find "$INSTALL_DIR/www/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+  if [ "${#releases[@]}" -gt 2 ]; then
+    local i
+    for ((i = 0; i < ${#releases[@]} - 2; i++)); do
+      rm -rf -- "$INSTALL_DIR/www/releases/${releases[$i]}"
+    done
+  fi
+}
+
+mkdir -p "$INSTALL_DIR/www/releases" "$INSTALL_DIR/valhalla"
+if [ "$UPDATE_APP" = "y" ]; then
+  deploy_app "$APP_REF"
+else
+  log "Keeping existing HUD app."
+fi
+
+log "Writing server configuration"
+cat > "$INSTALL_DIR/nginx.conf" <<'NGINX'
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html/current;
+    index index.html;
+
+    location = /healthz {
+        access_log off;
+        add_header Content-Type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /valhalla/ {
+        proxy_pass http://valhalla:8002/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+NGINX
+
+cat > "$INSTALL_DIR/docker-compose.yml" <<'COMPOSE'
+services:
+  app:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - valhalla
+    ports:
+      - "${HUD_BIND:-0.0.0.0}:${HUD_PORT:-8080}:80"
+    volumes:
+      - ./www:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    restart: unless-stopped
+    environment:
+      tile_urls: "${VALHALLA_TILE_URLS:-}"
+      use_tiles_ignore_pbf: "True"
+      build_elevation: "${VALHALLA_BUILD_ELEVATION:-False}"
+      build_admins: "${VALHALLA_BUILD_ADMINS:-True}"
+      build_time_zones: "${VALHALLA_BUILD_TIME_ZONES:-True}"
+    volumes:
+      - ./valhalla:/custom_files
+COMPOSE
+
+{
+  printf 'HUD_PORT=%s\n' "$PORT"
+  printf 'HUD_BIND=%s\n' "$BIND"
+  printf 'HUD_VERSION=%s\n' "$APP_REF"
+  printf 'VALHALLA_TILE_URLS="%s"\n' "$TILE_URLS"
+  printf 'VALHALLA_BUILD_ELEVATION=%s\n' "$BUILD_ELEVATION"
+  printf 'VALHALLA_BUILD_ADMINS=%s\n' "$BUILD_ADMINS"
+  printf 'VALHALLA_BUILD_TIME_ZONES=%s\n' "$BUILD_TIMEZONES"
+} > "$ENV_FILE.tmp"
+mv -f "$ENV_FILE.tmp" "$ENV_FILE"
+
+if [ -f "$SCRIPT_PATH" ] && [ "$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd)/$(basename -- "$SCRIPT_PATH")" != "$INSTALL_DIR/install.sh" ]; then
+  cp "$SCRIPT_PATH" "$INSTALL_DIR/install.sh" 2>/dev/null || true
+  chmod +x "$INSTALL_DIR/install.sh" 2>/dev/null || true
+fi
+
+if [ "$REBUILD_TILES" = "1" ] || [ "$REDOWNLOAD_DATA" = "1" ]; then
+  log "Preparing Valhalla data for rebuild"
+  compose stop valhalla >/dev/null 2>&1 || true
+  rm -rf -- "$INSTALL_DIR/valhalla/valhalla_tiles" \
+           "$INSTALL_DIR/valhalla/valhalla_tiles.tar" \
+           "$INSTALL_DIR/valhalla/.file_hashes.txt"
+  if [ "$REDOWNLOAD_DATA" = "1" ]; then
+    find "$INSTALL_DIR/valhalla" -maxdepth 1 -type f -name '*.pbf' -delete
+  fi
+fi
+
+log "Validating Compose configuration"
+compose config -q
+
+if [ "$UPDATE_IMAGES" = "y" ]; then
+  log "Pulling container images"
+  compose pull
+fi
+
+log "Starting services"
+compose up -d --remove-orphans --force-recreate
+
+case "$BIND" in
+  0.0.0.0|'') PROBE_HOST="127.0.0.1" ;;
+  ::) PROBE_HOST="[::1]" ;;
+  *) PROBE_HOST="$BIND" ;;
+esac
+BASE_URL="http://${PROBE_HOST}:${PORT}"
+
+wait_url() {
+  local url="$1" name="$2" timeout="$3" interval=5 elapsed=0
+  log "Waiting for $name..."
+  while [ "$elapsed" -lt "$timeout" ]; do
+    if curl -fsS --max-time 5 "$url" >/dev/null 2>&1; then
+      log "$name is ready."
+      return 0
+    fi
+    sleep "$interval"
+    elapsed=$((elapsed + interval))
+    if [ $((elapsed % 30)) -eq 0 ]; then
+      printf '  still waiting for %s (%ss)...\n' "$name" "$elapsed"
+    fi
+  done
+  return 1
+}
+
+if ! wait_url "${BASE_URL}/healthz" "HUD web app" 60; then
+  compose logs --tail=50 app >&2 || true
+  die "HUD web app did not become ready."
+fi
+
+VALHALLA_WAIT_SECONDS="${VALHALLA_WAIT_SECONDS:-3600}"
+case "$VALHALLA_WAIT_SECONDS" in
+  ''|*[!0-9]*) die "VALHALLA_WAIT_SECONDS must be a number" ;;
+esac
+if ! wait_url "${BASE_URL}/valhalla/status" "Valhalla routing server" "$VALHALLA_WAIT_SECONDS"; then
+  compose logs --tail=80 valhalla >&2 || true
+  die "Valhalla did not become ready within ${VALHALLA_WAIT_SECONDS}s. Check: cd $INSTALL_DIR && docker compose logs valhalla"
+fi
+
+log "HUD is ready"
+printf '  App URL:      %s/\n' "$BASE_URL"
+printf '  Route API:    %s/valhalla/route\n' "$BASE_URL"
+printf '  Install dir:  %s\n' "$INSTALL_DIR"
+printf '  Rerun update: %s/install.sh\n' "$INSTALL_DIR"
+printf '\nNote: browser geolocation requires HTTPS (or localhost). Put an HTTPS reverse proxy in front of this port for phone use.\n'

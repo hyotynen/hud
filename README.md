@@ -35,6 +35,7 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - North-up and heading-up map modes.
 - Current-road highlighting that continues along connected real roads ahead and behind across OSM way boundaries.
 - Camera markers on the minimap using the same visual language as camera alerts.
+- Optional turn-by-turn navigation on the minimap, with address search, a route line, destination marker, maneuver arrow, and next-turn distance.
 - High-contrast, distraction-reduced layout for landscape and portrait screens.
 
 ### Instrument panel
@@ -65,8 +66,8 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 ### Privacy and diagnostics
 - No analytics, accounts, or telemetry.
 - HUD does not store a GPS trace.
-- Network requests are limited to map, sign, camera, and weather data providers.
-- Approximate coordinates are sent to those providers when data is requested.
+- Network requests are limited to map, sign, camera, weather, geocoding, and the configured routing server.
+- Approximate coordinates are sent to those providers when data is requested. Address search sends the typed query to a public geocoder (Photon with Nominatim fallback).
 
 ## Browser requirements
 
@@ -84,6 +85,24 @@ python3 -m http.server 8080
 ```
 
 Open `http://localhost:8080/`. For geolocation on a phone, serve the app over HTTPS.
+
+## Self-host HUD with Valhalla routing
+
+`server/install.sh` downloads a HUD release, serves it with nginx in Docker, and runs a self-hosted Valhalla routing server behind the same origin. Rerunning the script updates the HUD app and container images while preserving or rebuilding the routing data.
+
+Requirements: Linux with Docker and Docker Compose, plus `curl` and `tar`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hyotynen/hud/main/server/install.sh | bash
+# or, from a checkout:
+server/install.sh
+```
+
+The installer prompts for the install directory, HTTP port and bind address, HUD version, Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. The default map data is Finland from Geofabrik; the first Valhalla tile build can take a while.
+
+On rerun, the script reads the existing `.env` in the install directory. Pass `--yes` to accept the existing settings and defaults for automation. The app is exposed at `http://<host>:8080/`, nginx proxies `/valhalla/` to Valhalla, and HUD uses `/valhalla/route` by default. A different routing server URL can be set under **Settings → Navigation**.
+
+Browser geolocation requires HTTPS (or `localhost`); put an HTTPS reverse proxy in front of the published port for phone use.
 
 ## Install as an app
 
@@ -108,6 +127,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ├── manifest.webmanifest    # Duplicate/legacy manifest
 ├── fonts/                  # Local WOFF2 fonts and OFL licenses
 ├── signs/                  # Warning, prohibition, and camera sign assets
+├── server/                 # Docker/Valhalla installer and server configuration
 ├── docs/screenshots/       # README screenshots
 ├── icon-*.png              # App icons
 ├── apple-touch-icon*.png   # Apple touch icons
@@ -128,6 +148,8 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 - **Road-sign warnings and prohibitions in Finland:** Väylävirasto/Fintraffic Digiroad WFS, with OpenStreetMap fallback.
 - **Finland source-selection boundary:** derived from OpenStreetMap data.
 - **Weather:** Open-Meteo.
+- **Routing:** Valhalla with OpenStreetMap PBF data (default Finland from Geofabrik when using the server installer).
+- **Address search:** Photon (komoot) with OpenStreetMap Nominatim fallback.
 - **Left/right-hand traffic polygons:** derived from Natural Earth data.
 - **Road-sign artwork:** Väylävirasto / Finnish Transport Infrastructure Agency (CC0) and Wikimedia Commons public-domain Finnish prohibition-sign files.
 - **Fonts:** Orbitron, Archivo Black, Fredoka, Lora, DSEG7, Inter, Space Grotesk, and JetBrains Mono under the SIL Open Font License.
@@ -140,6 +162,8 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence
 - Public Overpass endpoints can be slow, rate-limited, or unavailable.
 - Camera and sign data is advisory and may not reflect temporary or newly installed signs.
 - Weather is informational and may lag real conditions.
+- Navigation requires a reachable Valhalla routing server; address search requires a public geocoder and network access.
+- Route guidance and map data may be incomplete or inaccurate. Always follow posted signs and local traffic rules.
 - This release has no guarantee of fitness for navigation, legal, or safety-critical use.
 
 ## Licence
