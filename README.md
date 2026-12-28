@@ -1,6 +1,6 @@
 # HUD
 
-**Version 0.1.11**
+**Version 0.1.12**
 
 **Live app:** https://hyotynen.github.io/hud/
 
@@ -42,6 +42,7 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - Optional weather display using Open-Meteo.
 - Temperature unit selection.
 - Adjustable brightness, accent colour, speed font, and speed size.
+- Five numeric fonts, including a seven-segment display style.
 - Wake-lock support where the browser allows it.
 - Fullscreen/PWA presentation with landscape preference.
 - Settings are stored locally in the browser.
@@ -129,7 +130,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 - **Weather:** Open-Meteo.
 - **Left/right-hand traffic polygons:** derived from Natural Earth data.
 - **Road-sign artwork:** Väylävirasto / Finnish Transport Infrastructure Agency (CC0) and Wikimedia Commons public-domain Finnish prohibition-sign files.
-- **Fonts:** Orbitron, Archivo Black, Fredoka, Lora, Inter, Space Grotesk, and JetBrains Mono under the SIL Open Font License.
+- **Fonts:** Orbitron, Archivo Black, Fredoka, Lora, DSEG7, Inter, Space Grotesk, and JetBrains Mono under the SIL Open Font License.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence details.
 

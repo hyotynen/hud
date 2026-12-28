@@ -18,6 +18,7 @@
   @font-face { font-family: "Archivo Black"; src: url("fonts/archivo-black-400-latin.woff2") format("woff2"); font-style: normal; font-weight: 400 900; font-display: swap; }
   @font-face { font-family: "Fredoka"; src: url("fonts/fredoka-700-latin.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
   @font-face { font-family: "Lora"; src: url("fonts/lora-700-latin.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+  @font-face { font-family: "DSEG7"; src: url("fonts/dseg7-classic-bold.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
   :root { --hud-color: #00ff66; --hud-color-soft: #00ff6633; }
   html, body {
     margin: 0; min-height: 100%; min-height: 100dvh; background: #000; color: var(--hud-color);
@@ -40,9 +41,9 @@
   .value { min-width: 48px; text-align: right; font-size: 15px; opacity: 0.7; }
   input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--hud-color); }
   input[type="range"] { width: 40%; accent-color: var(--hud-color); }
-  .fontPreviews { display: flex; gap: 6px; }
+  .fontPreviews { display: flex; gap: 4px; flex-shrink: 0; }
   .fontPreviews button {
-    margin: 0; width: 48px; height: 34px; padding: 0;
+    margin: 0; width: 40px; height: 34px; padding: 0;
     font-size: 20px; font-weight: 700; line-height: 1;
     background: #000; color: var(--hud-color);
     border: 1px solid var(--hud-color-soft); border-radius: 8px;
@@ -52,6 +53,11 @@
   .fontPreviews button[data-font="archivo"] { font-family: "Archivo Black", sans-serif; }
   .fontPreviews button[data-font="fredoka"] { font-family: "Fredoka", sans-serif; }
   .fontPreviews button[data-font="serif"] { font-family: "Lora", serif; }
+  .fontPreviews button[data-font="segment"] { font-family: "DSEG7", "Orbitron", sans-serif; }
+  @media (max-width: 360px) {
+    .fontPreviews { gap: 2px; }
+    .fontPreviews button { width: 34px; font-size: 18px; }
+  }
   .segmented { display: flex; border: 1px solid var(--hud-color); border-radius: 8px; overflow: hidden; }
   .segmented.thresholds { width: 160px; flex-wrap: nowrap; justify-content: stretch; }
   .segmented.thresholds button { flex: 1; padding: 0; font-size: 16px; }
@@ -159,6 +165,7 @@
       <button type="button" data-font="archivo" aria-label="Font preview 2">85</button>
       <button type="button" data-font="fredoka" aria-label="Font preview 3">85</button>
       <button type="button" data-font="serif" aria-label="Font preview 4">85</button>
+      <button type="button" data-font="segment" aria-label="Font preview 5">85</button>
     </div>
   </div>
   <div class="row">
@@ -237,7 +244,7 @@
   </div>
   <div class="note" id="installNote">Install HUD as a fullscreen app.</div>
   <button id="backBtn" type="button">Back to HUD</button>
-  <p class="note">v0.1.11</p>
+  <p class="note">v0.1.12</p>
   <p class="credit">© OpenStreetMap contributors</p>
   <p class="credit">Weather by Open-Meteo</p>
   <p class="credit">© HUD contributors · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a></p>
@@ -324,7 +331,7 @@
   let brightness = normalizeBrightness(getSetting('hud.dim'));
   dimRange.value = String(brightness);
 
-  const FONT_KEYS = ['orbitron', 'archivo', 'fredoka', 'serif'];
+  const FONT_KEYS = ['orbitron', 'archivo', 'fredoka', 'serif', 'segment'];
   const FONT_ALIASES = { system: 'orbitron', inter: 'orbitron', rounded: 'fredoka', space: 'orbitron', mono: 'orbitron' };
   const SIZE_KEYS = ['small', 'normal', 'large', 'xlarge'];
   let speedFont = getSetting('hud.speedFont');
@@ -526,7 +533,7 @@
   });
 
   document.getElementById('backBtn').addEventListener('click', () => {
-    window.location.href = 'index.html?v=0.1.11';
+    window.location.href = 'index.html?v=0.1.12';
   });
 })();
 </script>

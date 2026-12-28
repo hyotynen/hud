@@ -11,11 +11,12 @@ The SVG and PNG sign assets in `signs/` are based on Finnish road-sign artwork f
 
 ## Fonts
 
-The WOFF2 fonts in `fonts/` are distributed under the SIL Open Font License, Version 1.1. The corresponding licence files are included in the same directory.
+The WOFF2 fonts in `fonts/` are distributed under the SIL Open Font License, Version 1.1. The corresponding licence files are included in the same directory, including `fonts/dseg-OFL.txt` for DSEG7.
 
 Included font families:
 
 - Archivo Black
+- DSEG7 (DSEG)
 - Fredoka
 - Inter
 - JetBrains Mono

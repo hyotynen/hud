@@ -1,12 +1,12 @@
-# HUD v0.1.11
+# HUD v0.1.12
 
-Camera warnings now come only from actual camera objects.
+Seven-segment numeric font option.
 
 Live app: https://hyotynen.github.io/hud/
 
-## Fixed
+## Added
 
-- Camera-surveillance traffic signs (`I15`/`I16`) no longer create camera warnings or minimap markers. Only actual cameras trigger the camera warning, including while driving below the speed limit and on the minimap.
+- Added DSEG7 Classic Bold as the fifth numeric speed font. It renders the speed readout as a seven-segment display.
 
 ## Notes
 

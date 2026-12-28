@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.12 — 2026-12-28
+
+### Added
+- Added a fifth numeric speed font, DSEG7 Classic Bold, which renders the speed as a seven-segment display.
+
 ## 0.1.11 — 2026-12-27
 
 ### Fixed
