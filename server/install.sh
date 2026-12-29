@@ -163,6 +163,51 @@ compose() {
   ( cd "$INSTALL_DIR" && "${COMPOSE[@]}" --env-file "$ENV_FILE" -f "$INSTALL_DIR/docker-compose.yml" "$@" )
 }
 
+validate_port() {
+  local port="$1"
+  case "$port" in
+    ''|*[!0-9]*) die "Port must be a number: $port" ;;
+  esac
+  [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || die "Port must be between 1 and 65535: $port"
+}
+
+port_in_use() {
+  local port="$1" hex file
+  if command -v ss >/dev/null 2>&1; then
+    local output
+    output="$(ss -ltn 2>/dev/null || true)"
+    if [ -n "$output" ]; then
+      printf '%s\n' "$output" | awk -v p=":$port" 'NF >= 4 && substr($4, length($4) - length(p) + 1) == p { found = 1 } END { exit found ? 0 : 1 }'
+      return
+    fi
+  fi
+  if command -v lsof >/dev/null 2>&1; then
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+      return 0
+    fi
+    return 1
+  fi
+  hex="$(printf '%04X' "$port")"
+  for file in /proc/net/tcp /proc/net/tcp6; do
+    [ -r "$file" ] || continue
+    if awk -v p=":$hex" 'NR > 1 && $4 == "0A" && substr($2, length($2) - length(p) + 1) == p { found = 1 } END { exit found ? 0 : 1 }' "$file"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+existing_hud_uses_port() {
+  local port="$1" mapping=""
+  [ -f "$INSTALL_DIR/docker-compose.yml" ] && [ -f "$ENV_FILE" ] || return 1
+  while IFS= read -r mapping; do
+    case "$mapping" in
+      *":$port") return 0 ;;
+    esac
+  done < <(cd "$INSTALL_DIR" && "${COMPOSE[@]}" --env-file "$ENV_FILE" -f "$INSTALL_DIR/docker-compose.yml" port app 80 2>/dev/null || true)
+  return 1
+}
+
 EXISTING_PORT="$(read_env_value HUD_PORT "$ENV_FILE")"
 EXISTING_BIND="$(read_env_value HUD_BIND "$ENV_FILE")"
 EXISTING_VERSION="$(read_env_value HUD_VERSION "$ENV_FILE")"
@@ -179,19 +224,21 @@ EXISTING_TIMEZONES="$(normalize_bool "$EXISTING_TIMEZONES_RAW")"
 
 PORT="${PORT_FLAG:-${HUD_PORT:-${EXISTING_PORT:-8080}}}"
 BIND="${BIND_FLAG:-${HUD_BIND:-${EXISTING_BIND:-0.0.0.0}}}"
-case "$PORT" in
-  ''|*[!0-9]*) die "Port must be a number: $PORT" ;;
-esac
-[ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "Port must be between 1 and 65535: $PORT"
+validate_port "$PORT"
 case "$BIND" in
   ''|*[!0-9A-Za-z.:_-]*) die "Invalid bind address: $BIND" ;;
 esac
 
 ask PORT "HTTP port" "$PORT"
-case "$PORT" in
-  ''|*[!0-9]*) die "Port must be a number: $PORT" ;;
-esac
-[ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "Port must be between 1 and 65535: $PORT"
+validate_port "$PORT"
+while port_in_use "$PORT" && ! existing_hud_uses_port "$PORT"; do
+  if [ "$ASSUME_YES" = "1" ]; then
+    die "Port $PORT is already in use. Choose another with --port or HUD_PORT."
+  fi
+  warn "Port $PORT is already in use. Choose another port."
+  ask PORT "HTTP port" "$PORT"
+  validate_port "$PORT"
+done
 ask BIND "HTTP bind address (0.0.0.0 for LAN, 127.0.0.1 behind a proxy)" "$BIND"
 case "$BIND" in
   ''|*[!0-9A-Za-z.:_-]*) die "Invalid bind address: $BIND" ;;
