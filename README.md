@@ -88,7 +88,7 @@ Open `http://localhost:8080/`. For geolocation on a phone, serve the app over HT
 
 ## Self-host HUD with optional Valhalla routing
 
-`server/install.sh` downloads a HUD release and serves it with nginx in Docker. It can also run a self-hosted Valhalla routing server behind the same origin; choose whether to include routing when prompted. A web-only install skips Valhalla, map data, and the `/valhalla/` proxy. Rerunning the script updates the HUD app and container images while preserving or rebuilding routing data when enabled.
+`server/install.sh` downloads the latest HUD app from its branch (`feature/navigation` until navigation is merged into `main`) and serves it with nginx in Docker. It can also run a self-hosted Valhalla routing server behind the same origin; choose whether to include routing when prompted. A web-only install skips Valhalla, map data, and the `/valhalla/` proxy. Rerunning the script updates the HUD app and container images while preserving or rebuilding routing data when enabled.
 
 Requirements: Linux with Docker and Docker Compose, plus `curl` and `tar`.
 
@@ -100,9 +100,9 @@ server/install.sh
 
 Prefix the one-liner with `sudo` if the current user cannot access Docker. The `bash -c` form keeps standard input attached to the terminal so the installer prompts work when copied directly from GitHub.
 
-The installer first asks whether to install routing features (Valhalla), then prompts for the install directory, HTTP port and bind address, and HUD version. With routing enabled it also prompts for the Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. On a fresh routing install it tries to detect the country from the public IP (ipinfo.io, with ifconfig.co as fallback) and suggests that country's Geofabrik PBF; if detection or lookup fails it falls back to Finland. Set `HUD_COUNTRY=XX` to override the detected country, `VALHALLA_TILE_URLS` to choose map data directly, or `HUD_ROUTING=False` to force a web-only install. The first Valhalla tile build can take a while.
+The installer first asks whether to install routing features (Valhalla), then prompts for the install directory, HTTP port and bind address, and HUD version (defaulting to the `feature/navigation` branch; a release tag or another branch name can be entered instead). With routing enabled it also prompts for the Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. On a fresh routing install it tries to detect the country from the public IP (ipinfo.io, with ifconfig.co as fallback) and suggests that country's Geofabrik PBF; if detection or lookup fails it falls back to Finland. Set `HUD_COUNTRY=XX` to override the detected country, `VALHALLA_TILE_URLS` to choose map data directly, or `HUD_ROUTING=False` to force a web-only install. The first Valhalla tile build can take a while.
 
-On rerun, the script reads the existing `.env` in the install directory, including the routing choice. Pass `--yes` to accept the existing settings and defaults for automation. The app is exposed at `http://<host>:8080/`. With routing enabled, nginx proxies `/valhalla/` to Valhalla and HUD uses `/valhalla/route` by default; a different routing server URL can be set under **Settings → Navigation**.
+On rerun, the script reads the existing `.env` in the install directory, including the routing choice and HUD version. Set `HUD_VERSION` to override the app source for one run. Pass `--yes` to accept the existing settings and defaults for automation. The app is exposed at `http://<host>:8080/`. With routing enabled, nginx proxies `/valhalla/` to Valhalla and HUD uses `/valhalla/route` by default; a different routing server URL can be set under **Settings → Navigation**.
 
 Browser geolocation requires HTTPS (or `localhost`); put an HTTPS reverse proxy in front of the published port for phone use.
 

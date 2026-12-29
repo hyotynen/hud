@@ -5,6 +5,7 @@ REPO="${HUD_REPO:-hyotynen/hud}"
 API_BASE="${HUD_API_BASE:-https://api.github.com}"
 ARCHIVE_BASE="${HUD_ARCHIVE_BASE:-https://github.com}"
 FINLAND_URL="https://download.geofabrik.de/europe/finland-latest.osm.pbf"
+DEFAULT_APP_REF="feature/navigation"
 ASSUME_YES=0
 DIR_FLAG=""
 PORT_FLAG=""
@@ -308,9 +309,12 @@ else
   UPDATE_APP=y
 fi
 
-APP_REF="${HUD_VERSION:-${EXISTING_VERSION:-latest}}"
+APP_REF="${HUD_VERSION:-${EXISTING_VERSION:-$DEFAULT_APP_REF}}"
+case "$APP_REF" in
+  latest) APP_REF="$DEFAULT_APP_REF" ;;
+esac
 if [ "$UPDATE_APP" = "y" ]; then
-  ask APP_REF "HUD version (latest or release tag)" "$APP_REF"
+  ask APP_REF "HUD version (release tag or branch)" "$APP_REF"
   case "$APP_REF" in
     ''|*[!0-9A-Za-z._/-]*) die "Invalid HUD version/ref: $APP_REF" ;;
   esac
@@ -461,17 +465,32 @@ download_file() {
 }
 
 resolve_app_url() {
-  local requested="$1" candidate="$1" tried_v=0 api json="" url=""
+  local requested="$1" candidate="$1" tried_v=0 api json="" url="" branch_api=""
   if [ -n "${HUD_ASSET_URL:-}" ]; then
     printf '%s' "$HUD_ASSET_URL"
     return
   fi
-  while :; do
-    if [ "$candidate" = "latest" ]; then
-      api="${API_BASE}/repos/${REPO}/releases/latest"
-    else
-      api="${API_BASE}/repos/${REPO}/releases/tags/${candidate}"
+  case "$requested" in
+    */*)
+      printf '%s/%s/archive/refs/heads/%s.tar.gz' "$ARCHIVE_BASE" "$REPO" "$requested"
+      return
+      ;;
+  esac
+  if [ "$requested" = "latest" ]; then
+    api="${API_BASE}/repos/${REPO}/releases/latest"
+    json="$(curl -fsSL --max-time 20 -H 'Accept: application/vnd.github+json' "$api" 2>/dev/null || true)"
+    if [ -n "$json" ]; then
+      url="$(printf '%s\n' "$json" | sed -n 's/.*"browser_download_url": *"\([^"]*hud-[^"]*\.tar\.gz\)".*/\1/p' | head -n 1 || true)"
     fi
+    if [ -n "$url" ]; then
+      printf '%s' "$url"
+    else
+      printf '%s' "${ARCHIVE_BASE}/${REPO}/archive/refs/heads/main.tar.gz"
+    fi
+    return
+  fi
+  while :; do
+    api="${API_BASE}/repos/${REPO}/releases/tags/${candidate}"
     json="$(curl -fsSL --max-time 20 -H 'Accept: application/vnd.github+json' "$api" 2>/dev/null || true)"
     if [ -n "$json" ]; then
       url="$(printf '%s\n' "$json" | sed -n 's/.*"browser_download_url": *"\([^"]*hud-[^"]*\.tar\.gz\)".*/\1/p' | head -n 1 || true)"
@@ -480,18 +499,19 @@ resolve_app_url() {
       printf '%s' "$url"
       return
     fi
-    if [ "$candidate" != "latest" ] && [ "${candidate#v}" = "$candidate" ] && [ "$tried_v" = "0" ]; then
+    if [ "${candidate#v}" = "$candidate" ] && [ "$tried_v" = "0" ]; then
       candidate="v${candidate}"
       tried_v=1
       continue
     fi
     break
   done
-  if [ "$candidate" = "latest" ]; then
-    printf '%s' "${ARCHIVE_BASE}/${REPO}/archive/refs/heads/main.tar.gz"
-  else
-    printf '%s' "${ARCHIVE_BASE}/${REPO}/archive/refs/tags/${candidate}.tar.gz"
+  branch_api="${API_BASE}/repos/${REPO}/branches/${requested}"
+  if curl -fsSL --max-time 20 -H 'Accept: application/vnd.github+json' "$branch_api" >/dev/null 2>&1; then
+    printf '%s' "${ARCHIVE_BASE}/${REPO}/archive/refs/heads/${requested}.tar.gz"
+    return
   fi
+  printf '%s' "${ARCHIVE_BASE}/${REPO}/archive/refs/tags/${candidate}.tar.gz"
 }
 
 WORK_DIR="$(mktemp -d)"
@@ -499,7 +519,7 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 
 deploy_app() {
   local ref="$1" url archive extract src timestamp dest version
-  log "Resolving HUD release ($ref)..."
+  log "Resolving HUD app ($ref)..."
   url="$(resolve_app_url "$ref")"
   [ -n "$url" ] || die "Could not resolve a HUD download URL."
   log "Downloading HUD: $url"
