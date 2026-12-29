@@ -29,7 +29,8 @@ Options:
   -h, --help       Show this help
 
 Environment overrides:
-  HUD_VERSION, VALHALLA_TILE_URLS, HUD_UPDATE_APP, HUD_UPDATE_IMAGES,
+  HUD_VERSION, HUD_ROUTING, HUD_COUNTRY, VALHALLA_TILE_URLS,
+  HUD_UPDATE_APP, HUD_UPDATE_IMAGES,
   VALHALLA_BUILD_ELEVATION, VALHALLA_BUILD_ADMINS,
   VALHALLA_BUILD_TIME_ZONES, VALHALLA_WAIT_SECONDS, HUD_ASSET_URL
 EOF
@@ -146,7 +147,18 @@ else
   DEFAULT_DIR="$HOME/hud-server"
 fi
 
+DEFAULT_ROUTING_RAW="$(read_env_value HUD_ROUTING "$DEFAULT_DIR/.env")"
+[ -n "$DEFAULT_ROUTING_RAW" ] || DEFAULT_ROUTING_RAW="True"
+DEFAULT_ROUTING="$(normalize_bool "$DEFAULT_ROUTING_RAW")"
+if [ -n "${HUD_ROUTING:-}" ]; then
+  ROUTING_DEFAULT="$(normalize_bool "$HUD_ROUTING")"
+else
+  ROUTING_DEFAULT="$DEFAULT_ROUTING"
+fi
+
 log "HUD server installer"
+ask_yes_no WITH_ROUTING "Install HUD with routing features (Valhalla)" "$(bool_to_yn "$ROUTING_DEFAULT")"
+WITH_ROUTING="$(normalize_bool "$WITH_ROUTING")"
 ask INSTALL_DIR "Install directory" "$DEFAULT_DIR"
 case "$INSTALL_DIR" in
   "~") INSTALL_DIR="$HOME" ;;
@@ -307,6 +319,7 @@ fi
 TILES_PRESENT=0
 [ -f "$INSTALL_DIR/valhalla/valhalla_tiles.tar" ] && TILES_PRESENT=1
 
+if [ "$WITH_ROUTING" = "True" ]; then
 SUGGESTED_NAME="Finland"
 SUGGESTED_URL="$FINLAND_URL"
 DETECTED_COUNTRY=""
@@ -420,11 +433,24 @@ else
   BUILD_ADMINS="$EXISTING_ADMINS"
   BUILD_TIMEZONES="$EXISTING_TIMEZONES"
 fi
+else
+  TILE_URLS=""
+  BUILD_ELEVATION="$EXISTING_ELEVATION"
+  BUILD_ADMINS="$EXISTING_ADMINS"
+  BUILD_TIMEZONES="$EXISTING_TIMEZONES"
+  REBUILD_TILES=0
+  REDOWNLOAD_DATA=0
+fi
 
 IMAGES_DEFAULT="${HUD_UPDATE_IMAGES:-y}"
 case "$IMAGES_DEFAULT" in n|N|no|NO) IMAGES_DEFAULT=n ;; *) IMAGES_DEFAULT=y ;; esac
+if [ "$WITH_ROUTING" = "True" ]; then
+  IMAGES_PROMPT="Update server container images (nginx and Valhalla)"
+else
+  IMAGES_PROMPT="Update HUD web server container image (nginx)"
+fi
 if [ "$EXISTING" = "1" ]; then
-  ask_yes_no UPDATE_IMAGES "Update server container images (nginx and Valhalla)" "$IMAGES_DEFAULT"
+  ask_yes_no UPDATE_IMAGES "$IMAGES_PROMPT" "$IMAGES_DEFAULT"
 else
   UPDATE_IMAGES="$IMAGES_DEFAULT"
 fi
@@ -508,7 +534,10 @@ deploy_app() {
   fi
 }
 
-mkdir -p "$INSTALL_DIR/www/releases" "$INSTALL_DIR/valhalla"
+mkdir -p "$INSTALL_DIR/www/releases"
+if [ "$WITH_ROUTING" = "True" ]; then
+  mkdir -p "$INSTALL_DIR/valhalla"
+fi
 if [ "$UPDATE_APP" = "y" ]; then
   deploy_app "$APP_REF"
 else
@@ -516,7 +545,8 @@ else
 fi
 
 log "Writing server configuration"
-cat > "$INSTALL_DIR/nginx.conf" <<'NGINX'
+{
+  cat <<'NGINX'
 server {
     listen 80;
     server_name _;
@@ -528,6 +558,9 @@ server {
         add_header Content-Type text/plain;
         return 200 "ok\n";
     }
+NGINX
+  if [ "$WITH_ROUTING" = "True" ]; then
+    cat <<'NGINX'
 
     location /valhalla/ {
         proxy_pass http://valhalla:8002/;
@@ -538,25 +571,39 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 60s;
     }
+NGINX
+  fi
+  cat <<'NGINX'
 
     location / {
         try_files $uri $uri/ =404;
     }
 }
 NGINX
+} > "$INSTALL_DIR/nginx.conf"
 
-cat > "$INSTALL_DIR/docker-compose.yml" <<'COMPOSE'
+{
+  cat <<'COMPOSE'
 services:
   app:
     image: nginx:1.27-alpine
     restart: unless-stopped
+COMPOSE
+  if [ "$WITH_ROUTING" = "True" ]; then
+    cat <<'COMPOSE'
     depends_on:
       - valhalla
+COMPOSE
+  fi
+  cat <<'COMPOSE'
     ports:
       - "${HUD_BIND:-0.0.0.0}:${HUD_PORT:-8080}:80"
     volumes:
       - ./www:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+COMPOSE
+  if [ "$WITH_ROUTING" = "True" ]; then
+    cat <<'COMPOSE'
 
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:latest
@@ -570,15 +617,20 @@ services:
     volumes:
       - ./valhalla:/custom_files
 COMPOSE
+  fi
+} > "$INSTALL_DIR/docker-compose.yml"
 
 {
+  printf 'HUD_ROUTING=%s\n' "$WITH_ROUTING"
   printf 'HUD_PORT=%s\n' "$PORT"
   printf 'HUD_BIND=%s\n' "$BIND"
   printf 'HUD_VERSION=%s\n' "$APP_REF"
-  printf 'VALHALLA_TILE_URLS="%s"\n' "$TILE_URLS"
-  printf 'VALHALLA_BUILD_ELEVATION=%s\n' "$BUILD_ELEVATION"
-  printf 'VALHALLA_BUILD_ADMINS=%s\n' "$BUILD_ADMINS"
-  printf 'VALHALLA_BUILD_TIME_ZONES=%s\n' "$BUILD_TIMEZONES"
+  if [ "$WITH_ROUTING" = "True" ]; then
+    printf 'VALHALLA_TILE_URLS="%s"\n' "$TILE_URLS"
+    printf 'VALHALLA_BUILD_ELEVATION=%s\n' "$BUILD_ELEVATION"
+    printf 'VALHALLA_BUILD_ADMINS=%s\n' "$BUILD_ADMINS"
+    printf 'VALHALLA_BUILD_TIME_ZONES=%s\n' "$BUILD_TIMEZONES"
+  fi
 } > "$ENV_FILE.tmp"
 mv -f "$ENV_FILE.tmp" "$ENV_FILE"
 
@@ -643,18 +695,24 @@ if ! wait_url "${BASE_URL}/healthz" "HUD web app" 60; then
   die "HUD web app did not become ready."
 fi
 
-VALHALLA_WAIT_SECONDS="${VALHALLA_WAIT_SECONDS:-3600}"
-case "$VALHALLA_WAIT_SECONDS" in
-  ''|*[!0-9]*) die "VALHALLA_WAIT_SECONDS must be a number" ;;
-esac
-if ! wait_url "${BASE_URL}/valhalla/status" "Valhalla routing server" "$VALHALLA_WAIT_SECONDS"; then
-  compose logs --tail=80 valhalla >&2 || true
-  die "Valhalla did not become ready within ${VALHALLA_WAIT_SECONDS}s. Check: cd $INSTALL_DIR && docker compose logs valhalla"
+if [ "$WITH_ROUTING" = "True" ]; then
+  VALHALLA_WAIT_SECONDS="${VALHALLA_WAIT_SECONDS:-3600}"
+  case "$VALHALLA_WAIT_SECONDS" in
+    ''|*[!0-9]*) die "VALHALLA_WAIT_SECONDS must be a number" ;;
+  esac
+  if ! wait_url "${BASE_URL}/valhalla/status" "Valhalla routing server" "$VALHALLA_WAIT_SECONDS"; then
+    compose logs --tail=80 valhalla >&2 || true
+    die "Valhalla did not become ready within ${VALHALLA_WAIT_SECONDS}s. Check: cd $INSTALL_DIR && docker compose logs valhalla"
+  fi
 fi
 
 log "HUD is ready"
 printf '  App URL:      %s/\n' "$BASE_URL"
-printf '  Route API:    %s/valhalla/route\n' "$BASE_URL"
+if [ "$WITH_ROUTING" = "True" ]; then
+  printf '  Route API:    %s/valhalla/route\n' "$BASE_URL"
+else
+  printf '  Routing:      not installed (configure an external Valhalla server in Settings)\n'
+fi
 printf '  Install dir:  %s\n' "$INSTALL_DIR"
 if [ -x "$INSTALL_DIR/install.sh" ]; then
   printf '  Rerun update: %s/install.sh\n' "$INSTALL_DIR"
