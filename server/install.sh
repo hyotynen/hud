@@ -208,6 +208,50 @@ existing_hud_uses_port() {
   return 1
 }
 
+detect_country_code() {
+  local code="" url
+  if [ -n "${HUD_COUNTRY:-}" ]; then
+    code="$(printf '%s' "$HUD_COUNTRY" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+    case "$code" in
+      [A-Z][A-Z]) printf '%s' "$code"; return 0 ;;
+    esac
+    return 1
+  fi
+  if [ -n "${HUD_GEO_URL:-}" ]; then
+    code="$(curl -fsSL --connect-timeout 3 --max-time 6 "$HUD_GEO_URL" 2>/dev/null | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]' || true)"
+    case "$code" in
+      [A-Z][A-Z]) printf '%s' "$code"; return 0 ;;
+    esac
+    return 1
+  fi
+  for url in "https://ipinfo.io/country" "https://ifconfig.co/country-iso"; do
+    code="$(curl -fsSL --connect-timeout 3 --max-time 6 "$url" 2>/dev/null | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]' || true)"
+    case "$code" in
+      [A-Z][A-Z]) printf '%s' "$code"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
+geofabrik_lookup() {
+  local code="$1" index_url="${HUD_GEOFABRIK_INDEX_URL:-https://download.geofabrik.de/index-v1.json}"
+  local record="" name="" pbf=""
+  case "$code" in
+    [A-Z][A-Z]) ;;
+    *) return 1 ;;
+  esac
+  if [ "$code" = "FI" ]; then
+    printf 'Finland\t%s\n' "$FINLAND_URL"
+    return 0
+  fi
+  record="$(curl -fsSL --connect-timeout 5 --max-time 20 "$index_url" 2>/dev/null | grep -oE '"properties":\{"id":"[^"]+","name":"[^"]+"[^{]*"iso3166-1:alpha2":\[[^]]*"'"$code"'"[^]]*\][^{]*\{[^{]*"pbf":"[^"]+"' | head -n 1 || true)"
+  [ -n "$record" ] || return 1
+  name="$(printf '%s\n' "$record" | sed -n 's/^"properties":{"id":"[^"]*","name":"\([^"]*\)".*/\1/p')"
+  pbf="$(printf '%s\n' "$record" | sed -n 's/.*"pbf":"\([^"]*\)".*/\1/p')"
+  [ -n "$pbf" ] || return 1
+  printf '%s\t%s\n' "${name:-$code}" "$pbf"
+}
+
 EXISTING_PORT="$(read_env_value HUD_PORT "$ENV_FILE")"
 EXISTING_BIND="$(read_env_value HUD_BIND "$ENV_FILE")"
 EXISTING_VERSION="$(read_env_value HUD_VERSION "$ENV_FILE")"
@@ -263,6 +307,9 @@ fi
 TILES_PRESENT=0
 [ -f "$INSTALL_DIR/valhalla/valhalla_tiles.tar" ] && TILES_PRESENT=1
 
+SUGGESTED_NAME="Finland"
+SUGGESTED_URL="$FINLAND_URL"
+DETECTED_COUNTRY=""
 if [ -n "${VALHALLA_TILE_URLS:-}" ]; then
   if [ "$VALHALLA_TILE_URLS" = "$FINLAND_URL" ]; then
     DATA_DEFAULT=1
@@ -273,14 +320,29 @@ elif [ "$EXISTING" = "1" ] && [ "$TILES_PRESENT" = "1" ]; then
   DATA_DEFAULT=3
 else
   DATA_DEFAULT=1
+  DETECTED_COUNTRY="$(detect_country_code || true)"
+  if [ -n "$DETECTED_COUNTRY" ]; then
+    detected_lookup="$(geofabrik_lookup "$DETECTED_COUNTRY" || true)"
+    if [ -n "$detected_lookup" ]; then
+      SUGGESTED_NAME="${detected_lookup%%$'\t'*}"
+      SUGGESTED_URL="${detected_lookup#*$'\t'}"
+    else
+      warn "Could not resolve Geofabrik map data for detected country $DETECTED_COUNTRY; suggesting Finland."
+      DETECTED_COUNTRY=""
+    fi
+  fi
 fi
 
 if [ "$ASSUME_YES" = "1" ]; then
   DATA_CHOICE="$DATA_DEFAULT"
 else
+  MAP_OPTION="$SUGGESTED_NAME"
+  if [ -n "$DETECTED_COUNTRY" ]; then
+    MAP_OPTION="$SUGGESTED_NAME (detected $DETECTED_COUNTRY)"
+  fi
   cat <<EOF
 Valhalla map data:
-  1) Finland (Geofabrik: $FINLAND_URL)
+  1) $MAP_OPTION (Geofabrik: $SUGGESTED_URL)
   2) Custom PBF URL(s)
   3) Keep existing tiles (no download)
 EOF
@@ -289,9 +351,9 @@ EOF
 fi
 
 case "$DATA_CHOICE" in
-  1) TILE_URLS="$FINLAND_URL" ;;
+  1) TILE_URLS="$SUGGESTED_URL" ;;
   2)
-    TILE_URLS="${VALHALLA_TILE_URLS:-${EXISTING_URL:-$FINLAND_URL}}"
+    TILE_URLS="${VALHALLA_TILE_URLS:-${EXISTING_URL:-$SUGGESTED_URL}}"
     ask TILE_URLS "PBF URL(s), space-separated" "$TILE_URLS"
     [ -n "$TILE_URLS" ] || die "At least one PBF URL is required."
     for url in $TILE_URLS; do

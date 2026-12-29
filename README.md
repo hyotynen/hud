@@ -100,7 +100,7 @@ server/install.sh
 
 Prefix the one-liner with `sudo` if the current user cannot access Docker. The `bash -c` form keeps standard input attached to the terminal so the installer prompts work when copied directly from GitHub.
 
-The installer prompts for the install directory, HTTP port and bind address, HUD version, Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. The default map data is Finland from Geofabrik; the first Valhalla tile build can take a while.
+The installer prompts for the install directory, HTTP port and bind address, HUD version, Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. On a fresh install it tries to detect the country from the public IP (ipinfo.io, with ifconfig.co as fallback) and suggests that country's Geofabrik PBF; if detection or lookup fails it falls back to Finland. Set `HUD_COUNTRY=XX` to override the detected country or `VALHALLA_TILE_URLS` to choose map data directly. The first Valhalla tile build can take a while.
 
 On rerun, the script reads the existing `.env` in the install directory. Pass `--yes` to accept the existing settings and defaults for automation. The app is exposed at `http://<host>:8080/`, nginx proxies `/valhalla/` to Valhalla, and HUD uses `/valhalla/route` by default. A different routing server URL can be set under **Settings → Navigation**.
 
@@ -150,7 +150,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 - **Road-sign warnings and prohibitions in Finland:** Väylävirasto/Fintraffic Digiroad WFS, with OpenStreetMap fallback.
 - **Finland source-selection boundary:** derived from OpenStreetMap data.
 - **Weather:** Open-Meteo.
-- **Routing:** Valhalla with OpenStreetMap PBF data (default Finland from Geofabrik when using the server installer).
+- **Routing:** Valhalla with OpenStreetMap PBF data (the server installer suggests the detected country's Geofabrik extract, falling back to Finland).
 - **Address search:** Photon (komoot) with OpenStreetMap Nominatim fallback.
 - **Left/right-hand traffic polygons:** derived from Natural Earth data.
 - **Road-sign artwork:** Väylävirasto / Finnish Transport Infrastructure Agency (CC0) and Wikimedia Commons public-domain Finnish prohibition-sign files.
