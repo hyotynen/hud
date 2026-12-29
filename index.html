@@ -65,7 +65,13 @@
   #speed {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     font-family: var(--speed-font); font-size: min(var(--speed-size), 46cqmin); font-weight: 700;
-    line-height: 1; font-variant-numeric: tabular-nums;
+    line-height: 1; font-variant-numeric: tabular-nums; isolation: isolate;
+  }
+  #speed.segment-font::before {
+    content: attr(data-ghost);
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    color: currentColor; opacity: 0.16; z-index: -1;
+    pointer-events: none; white-space: nowrap;
   }
   #speed.three-digit { font-size: min(var(--speed-size), 30cqmin); }
   @supports not (font-size: 1cqmin) {
@@ -282,7 +288,7 @@
           <g id="gaugeValueSegments"></g>
         </g>
       </svg>
-      <div id="speed">0</div>
+      <div id="speed" data-ghost="8">0</div>
       <div id="unit">km/h</div>
     </div>
   </section>
@@ -1205,6 +1211,7 @@
     document.documentElement.style.setProperty('--hud-color-light', lightenColor(accentColor, 0.52));
     document.documentElement.style.setProperty('--speed-font', speedFont);
     document.documentElement.style.setProperty('--speed-size', speedSize);
+    speedEl.classList.toggle('segment-font', speedFont === SPEED_FONTS.segment);
     renderLimit();
     if (lastWeatherTempC !== null) renderWeather(lastWeatherTempC, lastWeatherCode);
     drawMap();
@@ -4599,6 +4606,12 @@
     }
   }
 
+  function setSpeedDisplay(value) {
+    const text = String(value);
+    speedEl.textContent = text;
+    speedEl.dataset.ghost = '8'.repeat(text.length);
+  }
+
   function onPosition(pos) {
     const raw = pos.coords.speed;
     const lat = pos.coords.latitude;
@@ -4624,7 +4637,7 @@
       drawMap();
       updateWarnings(lat, lon, travelHeading);
       maybeLookup(lat, lon);
-      speedEl.textContent = '0';
+      setSpeedDisplay(0);
       speedOver = false;
       cameraOver = false;
       speedEl.classList.remove('over', 'blink', 'three-digit');
@@ -4643,7 +4656,7 @@
     updateGauge(displayKmh);
     const v = displayKmh * (useMph ? 0.621371 : 1);
     const shownSpeed = Math.round(v);
-    speedEl.textContent = shownSpeed;
+    setSpeedDisplay(shownSpeed);
     speedEl.classList.toggle('three-digit', shownSpeed >= 100);
     speedOver = displayedSpeedOver(shownSpeed, currentLimitKmh, speedBlinkOver);
     cameraOver = displayedSpeedOver(shownSpeed, currentLimitKmh, cameraAlertOver);
@@ -4653,7 +4666,7 @@
   }
 
   function onError(err) {
-    speedEl.textContent = '0';
+    setSpeedDisplay(0);
     speedOver = false;
     cameraOver = false;
     speedEl.classList.remove('over', 'blink', 'three-digit');
@@ -4663,7 +4676,7 @@
 
   function startWatch() {
     if (!('geolocation' in navigator)) {
-      speedEl.textContent = '0';
+      setSpeedDisplay(0);
       updateGauge(0);
       return;
     }
