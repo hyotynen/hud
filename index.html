@@ -660,7 +660,10 @@
   const WFS_LINK_LAYER = 'digiroad:dr_tielinkki_toim_lk';
   const WFS_FETCH_TIMEOUT_MS = 12000;
   const WFS_PROPERTY_NAMES = 'geom,tyyppi,arvo,liiksuunta,link_id,sijainti_m,tila,vanhakoodi';
+  const WFS_LINK_PROPERTY_NAMES = 'link_id,geom,tienimi_su,tienimi_ru,tienumero';
   const WFS_LINK_BATCH_SIZE = 40;
+  const WFS_LINK_ROUTE_MAX_OFFSET_M = 25;
+  const WFS_LINK_ROUTE_MAX_ANGLE_DEG = 35;
   const STORAGE_KEY = 'hud.map.cache.v1';
   const STORAGE_VERSION = 4;
   const STORAGE_MAX_ELEMENTS = 1200;
@@ -2869,7 +2872,8 @@
       'hazard', 'crossing', 'railway',
       'maxweight', 'maxaxleload', 'maxheight', 'maxwidth', 'maxlength',
       'overtaking', 'parking',
-      'hud:source', 'hud:sign_type', 'hud:sign_group', 'hud:liiksuunta', 'hud:value', 'hud:link_id'
+      'hud:source', 'hud:sign_type', 'hud:sign_group', 'hud:liiksuunta', 'hud:value', 'hud:link_id',
+      'hud:link_name', 'hud:link_name_alt', 'hud:link_number'
     ];
     const out = {};
     for (const key of keys) {
@@ -3125,7 +3129,7 @@
         stats.noMatch++;
         continue;
       }
-      if (el.type === 'node' && !wfsSignOnRoute(el, elements, routeWays)) {
+      if (el.type === 'node' && !wfsSignOnRoute(el, elements, routeWays, currentWay)) {
         stats.offRoute++;
         continue;
       }
@@ -3232,7 +3236,7 @@
         stats.noMatch++;
         continue;
       }
-      if (!wfsSignOnRoute(el, elements, routeWays)) {
+      if (!wfsSignOnRoute(el, elements, routeWays, currentWay)) {
         stats.offRoute++;
         continue;
       }
@@ -4016,10 +4020,18 @@
     for (const feature of data.features) {
       const props = feature && feature.properties || {};
       const linkId = props.link_id === undefined || props.link_id === null ? '' : String(props.link_id);
+      if (!linkId) continue;
+      const link = map.get(linkId) || { geometry: null, name: '', nameAlt: '', number: '' };
+      const nameSu = props.tienimi_su === undefined || props.tienimi_su === null ? '' : String(props.tienimi_su).trim();
+      const nameRu = props.tienimi_ru === undefined || props.tienimi_ru === null ? '' : String(props.tienimi_ru).trim();
+      const name = nameSu || nameRu;
+      if (name) link.name = name;
+      if (nameSu && nameRu && nameSu !== nameRu) link.nameAlt = nameRu;
+      const number = props.tienumero === undefined || props.tienumero === null ? '' : String(props.tienumero).trim();
+      if (number && Number(number) > 0) link.number = number;
       const geom = feature && feature.geometry;
-      if (!linkId || !geom) continue;
-      const lines = geom.type === 'LineString' ? [geom.coordinates] :
-        (geom.type === 'MultiLineString' && Array.isArray(geom.coordinates) ? geom.coordinates : []);
+      const lines = geom && geom.type === 'LineString' ? [geom.coordinates] :
+        (geom && geom.type === 'MultiLineString' && Array.isArray(geom.coordinates) ? geom.coordinates : []);
       for (const line of lines) {
         if (!Array.isArray(line)) continue;
         const points = [];
@@ -4029,8 +4041,9 @@
           const lat = Number(coord[1]);
           if (Number.isFinite(lat) && Number.isFinite(lon)) points.push({ lat, lon });
         }
-        if (points.length >= 2) map.set(linkId, points);
+        if (points.length >= 2) link.geometry = points;
       }
+      if (link.geometry || link.name || link.nameAlt || link.number) map.set(linkId, link);
     }
     return map;
   }
@@ -4052,13 +4065,13 @@
         typeNames: WFS_LINK_LAYER,
         outputFormat: 'application/json',
         srsName: 'EPSG:4326',
-        propertyName: 'link_id,geom',
+        propertyName: WFS_LINK_PROPERTY_NAMES,
         CQL_FILTER: cql
       });
       try {
         const data = await fetchWfsJson(params);
         const parsed = parseWfsLinkGeometries(data);
-        for (const [id, geometry] of parsed) map.set(id, geometry);
+        for (const [id, link] of parsed) map.set(id, link);
       } catch (e) {}
     }
     return map;
@@ -4090,11 +4103,15 @@
         const linkMap = await fetchWfsLinkGeometries(linkIds);
         for (const node of parsed.nodes) {
           const id = node.tags && node.tags['hud:link_id'];
-          const geometry = id ? linkMap.get(id) : null;
-          if (geometry) {
-            node.linkGeometry = geometry;
+          const link = id ? linkMap.get(id) : null;
+          if (!link) continue;
+          if (link.geometry) {
+            node.linkGeometry = link.geometry;
             linkGeometryCount++;
           }
+          if (link.name) node.tags['hud:link_name'] = link.name;
+          if (link.nameAlt) node.tags['hud:link_name_alt'] = link.nameAlt;
+          if (link.number) node.tags['hud:link_number'] = String(link.number);
         }
       } catch (e) {}
     }
@@ -4140,8 +4157,118 @@
     return best;
   }
 
-  function wfsSignOnRoute(el, elements, routeWays) {
-    if (!isWfsSignNode(el) || !Array.isArray(el.linkGeometry) || el.linkGeometry.length < 2) return true;
+  function normalizeRoadKey(raw) {
+    return String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function roadNameKeys(tags) {
+    const keys = new Set();
+    for (const key of ['name', 'name:fi', 'name:sv', 'official_name', 'alt_name']) {
+      const raw = tags && tags[key];
+      if (!raw) continue;
+      for (const part of String(raw).split(/[;|]/)) {
+        const normalized = normalizeRoadKey(part);
+        if (normalized) keys.add(normalized);
+      }
+    }
+    return keys;
+  }
+
+  function roadRefKeys(tags) {
+    const keys = new Set();
+    for (const key of ['ref', 'int_ref']) {
+      const raw = tags && tags[key];
+      if (!raw) continue;
+      for (const part of String(raw).split(/[;|]/)) {
+        const normalized = normalizeRoadKey(part).replace(/\s+/g, '');
+        if (normalized) keys.add(normalized);
+      }
+    }
+    return keys;
+  }
+
+  function wfsLinkIdentityAgainstWay(linkNames, linkNumber, way) {
+    const tags = way && way.tags || {};
+    const names = roadNameKeys(tags);
+    const refs = roadRefKeys(tags);
+    const namesComparable = !!(linkNames.size && names.size);
+    const numberComparable = !!(linkNumber && refs.size);
+    if (namesComparable) {
+      for (const name of linkNames) if (names.has(name)) return 'match';
+    }
+    if (numberComparable && refs.has(linkNumber)) return 'match';
+    if (namesComparable || numberComparable) return 'conflict';
+    return null;
+  }
+
+  function wfsLinkRouteIdentity(el, routeWays, currentWay) {
+    const tags = el.tags || {};
+    const linkNames = new Set();
+    for (const raw of [tags['hud:link_name'], tags['hud:link_name_alt']]) {
+      const normalized = normalizeRoadKey(raw);
+      if (normalized) linkNames.add(normalized);
+    }
+    const linkNumber = normalizeRoadKey(tags['hud:link_number']).replace(/\s+/g, '');
+    if (!linkNames.size && !linkNumber) return null;
+    const current = wfsLinkIdentityAgainstWay(linkNames, linkNumber, currentWay);
+    if (current === 'match') return true;
+    if (current === 'conflict') return false;
+    let conflict = false;
+    for (const way of routeWays || []) {
+      if (!way || (currentWay && way.id === currentWay.id)) continue;
+      const decision = wfsLinkIdentityAgainstWay(linkNames, linkNumber, way);
+      if (decision === 'match') return true;
+      if (decision === 'conflict') conflict = true;
+    }
+    return conflict ? false : null;
+  }
+
+  function wfsLinkGeometryFollowsRoute(linkGeometry, signLat, signLon, routeWays) {
+    if (!Array.isArray(linkGeometry) || linkGeometry.length < 2) return true;
+    const segment = linkSegmentAt(linkGeometry, signLat, signLon);
+    if (!segment) return true;
+    const first = linkGeometry[0];
+    const last = linkGeometry[linkGeometry.length - 1];
+    const mid = {
+      lat: segment.a.lat + segment.t * (segment.b.lat - segment.a.lat),
+      lon: segment.a.lon + segment.t * (segment.b.lon - segment.a.lon)
+    };
+    const linkBearing = wfsLinkBearingAt(linkGeometry, signLat, signLon);
+    for (const way of routeWays || []) {
+      if (!way || way.type !== 'way' || !way.geometry || way.geometry.length < 2) continue;
+      const samples = [first, mid, last];
+      let maxSample = 0;
+      for (const point of samples) {
+        const distance = wayPointDistanceM(way, point.lat, point.lon);
+        if (!Number.isFinite(distance) || distance > WFS_LINK_ROUTE_MAX_OFFSET_M) {
+          maxSample = Infinity;
+          break;
+        }
+        if (distance > maxSample) maxSample = distance;
+      }
+      if (!Number.isFinite(maxSample)) continue;
+      if (linkBearing !== null) {
+        const match = roadSegmentMatch(way, signLat, signLon, null);
+        if (!match) continue;
+        const diff = angleDiff(linkBearing, match.bearing);
+        if (Math.min(diff, 180 - diff) > WFS_LINK_ROUTE_MAX_ANGLE_DEG) continue;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function wfsSignOnRoute(el, elements, routeWays, currentWay) {
+    if (!isWfsSignNode(el)) return true;
+    const identity = wfsLinkRouteIdentity(el, routeWays, currentWay);
+    if (identity === true) return true;
+    if (identity === false) return false;
+    if (!Array.isArray(el.linkGeometry) || el.linkGeometry.length < 2) return true;
     const segment = linkSegmentAt(el.linkGeometry, el.lat, el.lon);
     if (!segment) return true;
     const midLat = segment.a.lat + segment.t * (segment.b.lat - segment.a.lat);
@@ -4159,6 +4286,7 @@
     }
     if (!nearestAny || nearestAny.distance > maxDistance) return true;
     if (!nearestRoute || nearestRoute.distance > maxDistance) return false;
+    if (!wfsLinkGeometryFollowsRoute(el.linkGeometry, el.lat, el.lon, routeWays)) return false;
     return nearestRoute.distance <= nearestAny.distance + 2;
   }
 
