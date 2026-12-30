@@ -63,14 +63,16 @@
   #gaugeTicks line { stroke: var(--hud-color); stroke-width: 2; opacity: 0.5; stroke-linecap: round; }
   #gaugeTicks line.major { stroke-width: 2.8; opacity: 0.78; }
   #speed {
+    --speed-color: var(--hud-color);
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    color: var(--speed-color);
     font-family: var(--speed-font); font-size: min(var(--speed-size), 46cqmin); font-weight: 700;
     line-height: 1; font-variant-numeric: tabular-nums; isolation: isolate;
   }
   #speed.segment-font::before {
     content: attr(data-ghost);
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    color: currentColor; opacity: 0.16; z-index: -1;
+    color: var(--speed-color); opacity: 0.16; z-index: -1;
     pointer-events: none; white-space: nowrap;
   }
   #speed.three-digit { font-size: min(var(--speed-size), 30cqmin); }
@@ -78,9 +80,11 @@
     #speed { font-size: min(var(--speed-size), 20vmin); }
     #speed.three-digit { font-size: min(var(--speed-size), 14vmin); }
   }
-  #speed.over { color: var(--hud-color-light); }
+  #speed.over { --speed-color: var(--hud-color-light); color: var(--speed-color); }
   @keyframes speedBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+  @keyframes speedSegmentBlink { 0%, 49% { color: var(--speed-color); } 50%, 100% { color: transparent; } }
   #speed.blink { animation: speedBlink 0.7s steps(1, end) infinite; }
+  #speed.segment-font.blink { animation: speedSegmentBlink 0.7s steps(1, end) infinite; }
   #unit {
     position: absolute; left: 50%; top: 76%; transform: translateX(-50%);
     font-size: 5.2vmin; opacity: 0.7; white-space: nowrap;
@@ -168,8 +172,7 @@
   #navOverlay.visible { display: flex; }
   #navArrow {
     width: clamp(56px, 18vmin, 88px); height: clamp(56px, 18vmin, 88px); flex: 0 0 auto;
-    fill: none; stroke: var(--car-color); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round;
-    overflow: visible;
+    fill: var(--car-color); stroke: none; overflow: visible;
   }
   #navText { min-width: 0; flex: 1; display: flex; align-items: center; }
   #navDistance {
@@ -207,7 +210,18 @@
   }
   #navStatus { min-height: 1.4em; margin: 10px 0 0; font-size: 14px; opacity: 0.8; }
   #navResults { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-  #navResults button { width: 100%; text-align: left; font-weight: 400; line-height: 1.25; }
+  #navResults button { text-align: left; font-weight: 400; line-height: 1.25; }
+  .navResultRow { display: flex; gap: 6px; align-items: stretch; }
+  .navResultRow .navResultRoute { flex: 1; min-width: 0; }
+  .navResultRow .navFavoriteToggle { flex: 0 0 44px; padding: 10px 0; text-align: center; font-size: 18px; line-height: 1.25; }
+  #navFavorites { margin-top: 12px; }
+  .navFavoritesHeader { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 14px; opacity: 0.85; }
+  .navFavoritesHeader button { margin: 0; padding: 6px 10px; font-size: 13px; font-weight: 400; }
+  #navFavoritesList { display: flex; flex-direction: column; gap: 6px; }
+  .navFavoriteRow { display: flex; gap: 6px; align-items: stretch; }
+  .navFavoriteRow .navFavoriteSelect { flex: 1; min-width: 0; text-align: left; font-weight: 400; line-height: 1.25; }
+  .navFavoriteRow .navFavoriteRemove { flex: 0 0 44px; padding: 10px 0; text-align: center; font-size: 18px; line-height: 1.25; }
+  .navFavoritesEmpty { font-size: 14px; opacity: 0.6; padding: 4px 0; }
   #navRouteInfo {
     display: none; margin-top: 10px; padding: 10px; font-size: 14px; line-height: 1.35;
     border: 1px solid var(--hud-color-soft); border-radius: 8px;
@@ -306,7 +320,7 @@
       </g>
     </svg>
     <div id="navOverlay" role="status" aria-live="polite">
-      <svg id="navArrow" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 86 C46 68 54 44 50 20 M30 40 L50 18 L70 40"/></svg>
+      <svg id="navArrow" viewBox="0 -960 960 960" aria-hidden="true"><path d="M440-120v-567l-64 63-56-56 160-160 160 160-56 56-64-63v567h-80Z"/></svg>
       <div id="navText">
         <div id="navDistance"></div>
       </div>
@@ -332,6 +346,13 @@
     </form>
     <div id="navStatus" role="status" aria-live="polite"></div>
     <div id="navResults"></div>
+    <div id="navFavorites">
+      <div class="navFavoritesHeader">
+        <span>Favorites</span>
+        <button id="navFavoriteAdd" type="button" hidden>Save destination</button>
+      </div>
+      <div id="navFavoritesList"></div>
+    </div>
     <div id="navRouteInfo"></div>
     <div id="navActions"><button id="navClear" type="button">Clear route</button></div>
   </div>
@@ -359,6 +380,8 @@
   const navClose = document.getElementById('navClose');
   const navStatus = document.getElementById('navStatus');
   const navResults = document.getElementById('navResults');
+  const navFavoritesList = document.getElementById('navFavoritesList');
+  const navFavoriteAdd = document.getElementById('navFavoriteAdd');
   const navRouteInfo = document.getElementById('navRouteInfo');
   const navClear = document.getElementById('navClear');
   const navOverlay = document.getElementById('navOverlay');
@@ -1216,6 +1239,8 @@
     renderLimit();
     if (lastWeatherTempC !== null) renderWeather(lastWeatherTempC, lastWeatherCode);
     drawMap();
+    renderNavigationGuidance();
+    renderNavRouteInfo();
     if (keepAwake) {
       setWakeStatus(!!wakeLock);
       requestWakeLock();
@@ -2025,19 +2050,128 @@
     mapMarker.setAttribute('transform', 'rotate(' + (mapHeadingUp ? 0 : heading) + ')');
   }
 
-  const NAV_ROUTE_URL_DEFAULT = '/valhalla/route';
+  const NAV_ROUTE_URL = '/valhalla/route';
   const NAV_GEOCODER_URL = 'https://photon.komoot.io/api/';
   const NAV_GEOCODER_FALLBACK_URL = 'https://nominatim.openstreetmap.org/search';
   const NAV_TIMEOUT_MS = 20000;
   const NAV_ARRIVAL_RADIUS_M = 25;
+  const NAV_OFF_ROUTE_M = 60;
+  const NAV_REROUTE_DELAY_MS = 3000;
+  const NAV_REROUTE_COOLDOWN_MS = 10000;
+  const NAV_SESSION_KEY = 'hud.navigationRoute';
+  const NAV_SESSION_VERSION = 1;
+  const NAV_SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+  const NAV_FAVORITES_KEY = 'hud.navFavorites';
+  const NAV_FAVORITES_MAX = 30;
   let navigation = null;
   let navSearchSeq = 0;
 
-  function navRouteEndpoint() {
-    let url = String(getSetting('hud.navRouteUrl') || '').trim() || NAV_ROUTE_URL_DEFAULT;
-    url = url.replace(/\/+$/, '');
-    if (!/\/route$/.test(url)) url += '/route';
-    return url;
+  function navSessionGet(key) {
+    try { return window.sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function navSessionSet(key, value) {
+    try { window.sessionStorage.setItem(key, value); return true; } catch (e) { return false; }
+  }
+
+  function navSessionRemove(key) {
+    try { window.sessionStorage.removeItem(key); } catch (e) {}
+  }
+
+  function favoriteKey(destination) {
+    return Number(destination.lat).toFixed(5) + ',' + Number(destination.lon).toFixed(5);
+  }
+
+  function normalizeFavorite(item) {
+    if (!item || typeof item !== 'object') return null;
+    const lat = Number(item.lat);
+    const lon = Number(item.lon);
+    const label = String(item.label || '').trim();
+    if (!label || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    return { id: favoriteKey({ lat, lon }), label, lat, lon };
+  }
+
+  function loadNavFavorites() {
+    const raw = storageGet(NAV_FAVORITES_KEY);
+    if (!raw) return [];
+    let list;
+    try { list = JSON.parse(raw); } catch (e) { return []; }
+    if (!Array.isArray(list)) return [];
+    const seen = {};
+    const favorites = [];
+    for (const item of list) {
+      const favorite = normalizeFavorite(item);
+      if (!favorite || seen[favorite.id]) continue;
+      seen[favorite.id] = true;
+      favorites.push(favorite);
+      if (favorites.length >= NAV_FAVORITES_MAX) break;
+    }
+    return favorites;
+  }
+
+  let navFavorites = loadNavFavorites();
+
+  function saveNavFavorites() {
+    if (!storageSet(NAV_FAVORITES_KEY, JSON.stringify(navFavorites))) {
+      storageRemove(NAV_FAVORITES_KEY);
+    }
+  }
+
+  function isFavoriteDestination(destination) {
+    if (!destination) return false;
+    const id = favoriteKey(destination);
+    return navFavorites.some(favorite => favorite.id === id);
+  }
+
+  function addFavoriteDestination(destination) {
+    const favorite = normalizeFavorite(destination);
+    if (!favorite || isFavoriteDestination(favorite)) return false;
+    navFavorites.unshift(favorite);
+    if (navFavorites.length > NAV_FAVORITES_MAX) navFavorites = navFavorites.slice(0, NAV_FAVORITES_MAX);
+    saveNavFavorites();
+    renderNavFavorites();
+    return true;
+  }
+
+  function removeFavoriteDestination(id) {
+    const before = navFavorites.length;
+    navFavorites = navFavorites.filter(favorite => favorite.id !== id);
+    if (navFavorites.length === before) return false;
+    saveNavFavorites();
+    renderNavFavorites();
+    return true;
+  }
+
+  function renderNavFavorites() {
+    while (navFavoritesList.firstChild) navFavoritesList.removeChild(navFavoritesList.firstChild);
+    if (!navFavorites.length) {
+      const empty = document.createElement('div');
+      empty.className = 'navFavoritesEmpty';
+      empty.textContent = 'No saved destinations.';
+      navFavoritesList.appendChild(empty);
+    } else {
+      for (const favorite of navFavorites) {
+        const row = document.createElement('div');
+        row.className = 'navFavoriteRow';
+        const select = document.createElement('button');
+        select.type = 'button';
+        select.className = 'navFavoriteSelect';
+        select.textContent = favorite.label;
+        select.addEventListener('click', () => selectNavDestination(favorite));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'navFavoriteRemove';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Remove favorite: ' + favorite.label);
+        remove.addEventListener('click', () => removeFavoriteDestination(favorite.id));
+        row.appendChild(select);
+        row.appendChild(remove);
+        navFavoritesList.appendChild(row);
+      }
+    }
+    const canSaveActive = !!(navigation && navigation.destination && !isFavoriteDestination(navigation.destination));
+    navFavoriteAdd.hidden = !canSaveActive;
+    navFavoriteAdd.textContent = 'Save destination';
   }
 
   function setNavStatus(text) {
@@ -2047,6 +2181,13 @@
   function formatNavDistance(meters) {
     if (!Number.isFinite(meters)) return '';
     const value = Math.max(0, meters);
+    if (useMph) {
+      const feet = value * 3.28084;
+      if (feet < 1000) return (feet < 10 ? '0' : String(Math.round(feet / 10) * 10)) + ' ft';
+      const miles = value / 1609.344;
+      if (miles < 10) return miles.toFixed(1).replace('.', ',') + ' mi';
+      return Math.round(miles) + ' mi';
+    }
     if (value < 10) return '0 m';
     if (value < 1000) return Math.round(value / 10) * 10 + ' m';
     if (value < 10000) return (value / 1000).toFixed(1).replace('.', ',') + ' km';
@@ -2140,11 +2281,31 @@
     }
     setNavStatus(results.length + ' result' + (results.length === 1 ? '' : 's'));
     for (const result of results) {
+      const row = document.createElement('div');
+      row.className = 'navResultRow';
       const button = document.createElement('button');
       button.type = 'button';
+      button.className = 'navResultRoute';
       button.textContent = result.label;
       button.addEventListener('click', () => selectNavDestination(result));
-      navResults.appendChild(button);
+      const favoriteButton = document.createElement('button');
+      favoriteButton.type = 'button';
+      favoriteButton.className = 'navFavoriteToggle';
+      const updateFavoriteButton = () => {
+        const saved = isFavoriteDestination(result);
+        favoriteButton.textContent = saved ? '★' : '☆';
+        favoriteButton.setAttribute('aria-label', (saved ? 'Remove favorite: ' : 'Save favorite: ') + result.label);
+      };
+      updateFavoriteButton();
+      favoriteButton.addEventListener('click', () => {
+        const id = favoriteKey(result);
+        if (isFavoriteDestination(result)) removeFavoriteDestination(id);
+        else addFavoriteDestination(result);
+        updateFavoriteButton();
+      });
+      row.appendChild(button);
+      row.appendChild(favoriteButton);
+      navResults.appendChild(row);
     }
   }
 
@@ -2257,7 +2418,11 @@
       currentDistM: 0,
       offRouteM: 0,
       arrived: false,
-      nextIndex: -1
+      nextIndex: -1,
+      guidanceDistM: null,
+      offRouteSince: 0,
+      rerouting: false,
+      lastRerouteAt: 0
     };
   }
 
@@ -2270,7 +2435,7 @@
       costing: 'auto',
       directions_options: { units: 'kilometers', language: 'fi-FI' }
     };
-    const data = await fetchNavJson(navRouteEndpoint(), {
+    const data = await fetchNavJson(NAV_ROUTE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
@@ -2319,16 +2484,18 @@
   }
 
   const NAV_ARROW_PATHS = {
-    straight: 'M50 86 C46 68 54 44 50 20 M30 40 L50 18 L70 40',
-    'slight-right': 'M44 86 C46 64 52 42 68 20 M46 28 L68 19 L66 44',
-    right: 'M40 86 C40 62 46 46 84 46 M64 26 L86 46 L64 66',
-    'sharp-right': 'M40 86 C40 54 54 34 78 34 C88 34 90 48 84 66 M68 45 L84 68 L94 52',
-    'slight-left': 'M56 86 C54 64 48 42 32 20 M54 28 L32 19 L34 44',
-    left: 'M60 86 C60 62 54 46 16 46 M36 26 L14 46 L36 66',
-    'sharp-left': 'M60 86 C60 54 46 34 22 34 C12 34 10 48 16 66 M32 45 L16 68 L6 52',
-    'uturn-right': 'M28 86 L28 42 C28 22 68 22 68 44 L68 80 M52 62 L68 84 L84 62',
-    'uturn-left': 'M72 86 L72 42 C72 22 32 22 32 44 L32 80 M16 62 L32 84 L48 62',
-    arrival: 'M42 18 C44 42 46 62 50 84 M30 62 L50 88 L70 62'
+    straight: 'M440-120v-567l-64 63-56-56 160-160 160 160-56 56-64-63v567h-80Z',
+    'slight-right': 'M360-160v-303q0-16 6-30.5t17-25.5l201-201h-90v-80h226v226h-80v-90L440-464v304h-80Z',
+    right: 'M280-160v-360q0-33 23.5-56.5T360-600h328l-64-64 56-56 160 160-160 160-56-56 64-64H360v360h-80Z',
+    'sharp-right': 'M240-120v-240q0-33 23.5-56.5T320-440h320v-248l-64 64-56-56 160-160 160 160-56 56-64-64v248q0 33-23.5 56.5T640-360H320v240h-80Z',
+    'slight-left': 'M520-160v-304L320-664v90h-80v-226h226v80h-90l201 201q11 11 17 25.5t6 30.5v303h-80Z',
+    left: 'M600-160v-360H272l64 64-56 56-160-160 160-160 56 56-64 64h328q33 0 56.5 23.5T680-520v360h-80Z',
+    'sharp-left': 'M640-120v-240H320q-33 0-56.5-23.5T240-440v-248l-64 64-56-56 160-160 160 160-56 56-64-64v248h320q33 0 56.5 23.5T720-360v240h-80Z',
+    'uturn-right': 'M240-120v-480q0-100 70-170t170-70q100 0 170 70t70 170v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-66-47-113t-113-47q-66 0-113 47t-47 113v480h-80Z',
+    'uturn-left': 'M640-120v-480q0-66-47-113t-113-47q-66 0-113 47t-47 113v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-100 70-170t170-70q100 0 170 70t70 170v480h-80Z',
+    'roundabout-right': 'M280-120v-243q-88-14-144-81.5T80-600q0-100 70-170t170-70q88 0 155.5 56T557-640h170l-63-64 56-56 160 160-160 160-57-56 64-64H556q-29 0-51-19t-27-48q-10-58-54.5-95.5T320-760q-66 0-113 47t-47 113q0 59 37.5 103.5T293-442q29 5 48 27t19 51v244h-80Z',
+    'roundabout-left': 'M600-120v-244q0-29 19-51t48-27q58-10 95.5-54.5T800-600q0-66-47-113t-113-47q-59 0-103.5 37.5T482-627q-5 29-27 48t-51 19H233l64 64-57 56L80-600l160-160 56 56-63 64h170q14-88 81.5-144T640-840q100 0 170 70t70 170q0 88-56 155.5T680-363v243h-80Z',
+    arrival: 'M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z'
   };
 
   function maneuverArrowKind(maneuver) {
@@ -2343,7 +2510,7 @@
       18: 'straight', 19: 'right', 20: 'left',
       21: 'right', 22: 'left', 23: 'straight',
       24: 'slight-right', 25: 'slight-left', 26: 'straight',
-      27: 'right', 28: 'left'
+      27: 'roundabout-right', 28: 'roundabout-right'
     };
     return kinds[maneuver.type] || 'straight';
   }
@@ -2375,6 +2542,8 @@
       (navigation.totalLengthM - projection.distAlongM <= 5 && distanceToDestination <= 80);
     if (navigation.arrived) {
       navigation.nextIndex = -1;
+      navigation.guidanceDistM = distanceToDestination;
+      navigation.offRouteSince = 0;
       navOverlay.classList.add('visible', 'arrived');
       setNavigationArrow('arrival');
       navDistance.textContent = formatNavDistance(distanceToDestination);
@@ -2382,20 +2551,67 @@
     }
     const next = nextNavigationManeuver(navigation, projection.distAlongM);
     if (!next) {
+      navigation.guidanceDistM = null;
       navOverlay.classList.remove('visible', 'arrived');
+      maybeRerouteNavigation(lat, lon);
       return;
     }
     navigation.nextIndex = navigation.maneuvers.indexOf(next);
+    navigation.guidanceDistM = next.startDistM - projection.distAlongM;
     navOverlay.classList.add('visible');
     navOverlay.classList.remove('arrived');
     setNavigationArrow(maneuverArrowKind(next));
-    navDistance.textContent = formatNavDistance(next.startDistM - projection.distAlongM);
+    navDistance.textContent = formatNavDistance(navigation.guidanceDistM);
+    maybeRerouteNavigation(lat, lon);
+  }
+
+  function maybeRerouteNavigation(lat, lon) {
+    if (!navigation || navigation.arrived || navigation.rerouting || navigation.cancelled) return;
+    const now = Date.now();
+    if (navigation.offRouteM <= NAV_OFF_ROUTE_M) {
+      navigation.offRouteSince = 0;
+      return;
+    }
+    if (!navigation.offRouteSince) {
+      navigation.offRouteSince = now;
+      return;
+    }
+    if (now - navigation.offRouteSince < NAV_REROUTE_DELAY_MS) return;
+    if (navigation.lastRerouteAt && now - navigation.lastRerouteAt < NAV_REROUTE_COOLDOWN_MS) return;
+    const active = navigation;
+    const destination = active.destination;
+    active.rerouting = true;
+    active.lastRerouteAt = now;
+    if (navPanel.classList.contains('visible')) setNavStatus('Rerouting…');
+    fetchNavigationRoute({ lat, lon }, destination).then(data => {
+      if (navigation !== active || active.cancelled) return;
+      const route = buildNavigationRoute(data, destination);
+      if (!route) throw new Error('Route geometry missing');
+      navigation = route;
+      saveNavigationState();
+      renderNavRouteInfo();
+      if (navPanel.classList.contains('visible')) setNavStatus('Route active.');
+      drawMap();
+      updateNavigation(lat, lon);
+    }).catch(() => {
+      if (navigation === active && !active.cancelled) {
+        active.rerouting = false;
+        active.offRouteSince = Date.now();
+        if (navPanel.classList.contains('visible')) setNavStatus('Route failed. Routing is not available on this server.');
+      }
+    });
+  }
+
+  function renderNavigationGuidance() {
+    if (!navigation || !Number.isFinite(navigation.guidanceDistM)) return;
+    navDistance.textContent = formatNavDistance(navigation.guidanceDistM);
   }
 
   function drawNavigationOnMap() {
     while (mapRoute.firstChild) mapRoute.removeChild(mapRoute.firstChild);
     while (mapDestination.firstChild) mapDestination.removeChild(mapDestination.firstChild);
     if (!navigation || !navigation.geometry || navigation.geometry.length < 2) return;
+    if (mapCenter.lat === null || mapCenter.lon === null) return;
     const line = document.createElementNS(SVG_NS, 'polyline');
     line.setAttribute('points', navigation.geometry.map(mapPoint).join(' '));
     line.setAttribute('fill', 'none');
@@ -2426,15 +2642,118 @@
     navClear.hidden = !navigation;
     if (!navigation) {
       navRouteInfo.textContent = '';
+      renderNavFavorites();
       return;
     }
     const length = formatNavDistance(navigation.totalLengthM);
     const time = formatNavTime(navigation.totalTimeS);
     navRouteInfo.textContent = navigation.destination.label + (length ? ' · ' + length : '') + (time ? ' · ' + time : '');
+    renderNavFavorites();
+  }
+
+  function saveNavigationState() {
+    if (!navigation) {
+      navSessionRemove(NAV_SESSION_KEY);
+      return;
+    }
+    try {
+      const payload = {
+        version: NAV_SESSION_VERSION,
+        savedAt: Date.now(),
+        destination: navigation.destination,
+        geometry: navigation.geometry,
+        maneuvers: navigation.maneuvers.map(maneuver => ({
+          type: maneuver.type,
+          startDistM: maneuver.startDistM,
+          endDistM: maneuver.endDistM,
+          lengthM: maneuver.lengthM,
+          timeS: maneuver.timeS
+        })),
+        totalLengthM: navigation.totalLengthM,
+        totalTimeS: navigation.totalTimeS
+      };
+      navSessionSet(NAV_SESSION_KEY, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function restoreNavigationState() {
+    const raw = navSessionGet(NAV_SESSION_KEY);
+    if (!raw) return false;
+    let data;
+    try { data = JSON.parse(raw); } catch (e) { navSessionRemove(NAV_SESSION_KEY); return false; }
+    const invalid = !data || data.version !== NAV_SESSION_VERSION ||
+      !Number.isFinite(data.savedAt) || Date.now() - data.savedAt > NAV_SESSION_MAX_AGE_MS ||
+      !data.destination || !Array.isArray(data.geometry) || data.geometry.length < 2 ||
+      !Array.isArray(data.maneuvers) || !data.maneuvers.length;
+    if (invalid) {
+      navSessionRemove(NAV_SESSION_KEY);
+      return false;
+    }
+    const destination = normalizeFavorite(data.destination);
+    if (!destination) {
+      navSessionRemove(NAV_SESSION_KEY);
+      return false;
+    }
+    const geometry = [];
+    for (const point of data.geometry) {
+      const lat = Number(point && point.lat);
+      const lon = Number(point && point.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      geometry.push({ lat, lon });
+    }
+    if (geometry.length < 2) {
+      navSessionRemove(NAV_SESSION_KEY);
+      return false;
+    }
+    const cumulative = [0];
+    for (let i = 1; i < geometry.length; i++) {
+      cumulative.push(cumulative[i - 1] + distM(geometry[i - 1].lat, geometry[i - 1].lon, geometry[i].lat, geometry[i].lon));
+    }
+    const maneuvers = [];
+    for (const item of data.maneuvers) {
+      if (!item || !Number.isFinite(Number(item.startDistM))) continue;
+      const startDistM = Math.max(0, Number(item.startDistM));
+      const endDistM = Number.isFinite(Number(item.endDistM)) ? Math.max(startDistM, Number(item.endDistM)) : startDistM;
+      maneuvers.push({
+        type: Number(item.type) || 0,
+        startDistM,
+        endDistM,
+        lengthM: Number.isFinite(Number(item.lengthM)) ? Math.max(0, Number(item.lengthM)) : Math.max(0, endDistM - startDistM),
+        timeS: Number.isFinite(Number(item.timeS)) ? Number(item.timeS) : 0
+      });
+    }
+    if (!maneuvers.length) {
+      navSessionRemove(NAV_SESSION_KEY);
+      return false;
+    }
+    navigation = {
+      destination: { label: destination.label, lat: destination.lat, lon: destination.lon },
+      geometry,
+      cumulative,
+      maneuvers,
+      totalLengthM: Number.isFinite(Number(data.totalLengthM)) ? Math.max(0, Number(data.totalLengthM)) : cumulative[cumulative.length - 1],
+      totalTimeS: Number.isFinite(Number(data.totalTimeS)) ? Math.max(0, Number(data.totalTimeS)) : 0,
+      currentDistM: 0,
+      offRouteM: 0,
+      arrived: false,
+      nextIndex: -1,
+      guidanceDistM: null,
+      offRouteSince: 0,
+      rerouting: false,
+      lastRerouteAt: 0,
+      cancelled: false
+    };
+    navBtn.classList.add('active');
+    drawNavigationOnMap();
+    renderNavRouteInfo();
+    return true;
   }
 
   function clearNavigation() {
+    if (navigation) navigation.cancelled = true;
     navigation = null;
+    navSearchSeq++;
+    navSessionRemove(NAV_SESSION_KEY);
     while (mapRoute.firstChild) mapRoute.removeChild(mapRoute.firstChild);
     while (mapDestination.firstChild) mapDestination.removeChild(mapDestination.firstChild);
     navOverlay.classList.remove('visible', 'arrived');
@@ -2449,6 +2768,7 @@
       setNavStatus('Waiting for GPS position.');
       return;
     }
+    if (navigation) navigation.cancelled = true;
     const seq = ++navSearchSeq;
     navSearch.disabled = true;
     navInput.disabled = true;
@@ -2461,11 +2781,12 @@
       navigation = route;
       navBtn.classList.add('active');
       navPanel.classList.remove('visible');
+      saveNavigationState();
       renderNavRouteInfo();
       updateNavigation(mapCenter.lat, mapCenter.lon);
       drawMap();
     } catch (error) {
-      if (seq === navSearchSeq) setNavStatus('Route failed. Check the routing server in Settings.');
+      if (seq === navSearchSeq) setNavStatus('Route failed. Routing is not available on this server.');
     } finally {
       navSearch.disabled = false;
       navInput.disabled = false;
@@ -2487,6 +2808,11 @@
     navInput.disabled = false;
   }
 
+  navFavoriteAdd.addEventListener('click', () => {
+    if (!navigation || !navigation.destination) return;
+    addFavoriteDestination(navigation.destination);
+    setNavStatus('Saved to favorites.');
+  });
   navBtn.addEventListener('click', openNavPanel);
   navClose.addEventListener('click', closeNavPanel);
   navPanel.addEventListener('click', event => { if (event.target === navPanel) closeNavPanel(); });
@@ -4691,6 +5017,7 @@
   updateClock();
   setInterval(updateClock, 1000);
   restoreCachedState();
+  restoreNavigationState();
   startWatch();
   setWakeStatus(false);
   requestWakeLock();

@@ -9,6 +9,13 @@ The SVG and PNG sign assets in `signs/` are based on Finnish road-sign artwork f
 - Licence text: `signs/LICENSE-vayla.txt`
 - Source: Väylävirasto road-sign material and Wikimedia Commons
 
+## Navigation icons
+
+Navigation guidance arrow paths are from Google Material Symbols (Outlined), distributed under the Apache License 2.0.
+
+- https://fonts.google.com/icons
+- Licence: https://www.apache.org/licenses/LICENSE-2.0
+
 ## Fonts
 
 The WOFF2 fonts in `fonts/` are distributed under the SIL Open Font License, Version 1.1. The corresponding licence files are included in the same directory, including `fonts/dseg-OFL.txt` for DSEG7.

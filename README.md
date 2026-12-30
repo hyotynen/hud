@@ -35,7 +35,7 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - North-up and heading-up map modes.
 - Current-road highlighting that continues along connected real roads ahead and behind across OSM way boundaries.
 - Camera markers on the minimap using the same visual language as camera alerts.
-- Optional turn-by-turn navigation on the minimap, with address search, a route line, destination marker, maneuver arrow, and next-turn distance.
+- Optional turn-by-turn navigation on the minimap, with address search, saved favorite destinations, a route line, destination marker, maneuver arrows, next-turn distance that follows the selected metric/imperial speed unit, and automatic rerouting after leaving the route. Active guidance is preserved when visiting settings.
 - High-contrast, distraction-reduced layout for landscape and portrait screens.
 
 ### Instrument panel
@@ -102,7 +102,7 @@ Prefix the one-liner with `sudo` if the current user cannot access Docker. The `
 
 The installer first asks whether to install routing features (Valhalla), then prompts for the install directory, HTTP port and bind address, and HUD version (defaulting to the `feature/navigation` branch; a release tag or another branch name can be entered instead). With routing enabled it also prompts for the Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. On a fresh routing install it tries to detect the country from the public IP (ipinfo.io, with ifconfig.co as fallback) and suggests that country's Geofabrik PBF; if detection or lookup fails it falls back to Finland. Set `HUD_COUNTRY=XX` to override the detected country, `VALHALLA_TILE_URLS` to choose map data directly, or `HUD_ROUTING=False` to force a web-only install. The first Valhalla tile build can take a while.
 
-On rerun, the script reads the existing `.env` in the install directory, including the routing choice and HUD version. Set `HUD_VERSION` to override the app source for one run. Pass `--yes` to accept the existing settings and defaults for automation. The app is exposed at `http://<host>:8080/`. With routing enabled, nginx proxies `/valhalla/` to Valhalla and HUD uses `/valhalla/route` by default; a different routing server URL can be set under **Settings → Navigation**.
+On rerun, the script reads the existing `.env` in the install directory, including the routing choice and HUD version. Set `HUD_VERSION` to override the app source for one run. Pass `--yes` to accept the existing settings and defaults for automation. The app is exposed at `http://<host>:8080/`. With routing enabled, nginx proxies `/valhalla/` to Valhalla and HUD uses the fixed `/valhalla/route` endpoint. Routing is enabled or disabled at server install time and is not configurable inside the HUD app.
 
 Browser geolocation requires HTTPS (or `localhost`); put an HTTPS reverse proxy in front of the published port for phone use.
 
@@ -164,7 +164,7 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence
 - Public Overpass endpoints can be slow, rate-limited, or unavailable.
 - Camera and sign data is advisory and may not reflect temporary or newly installed signs.
 - Weather is informational and may lag real conditions.
-- Navigation requires a reachable Valhalla routing server; address search requires a public geocoder and network access.
+- Navigation requires HUD to be installed with routing features enabled so the `/valhalla/route` endpoint is available; address search requires a public geocoder and network access.
 - Route guidance and map data may be incomplete or inaccurate. Always follow posted signs and local traffic rules.
 - This release has no guarantee of fitness for navigation, legal, or safety-critical use.
 

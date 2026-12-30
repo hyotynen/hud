@@ -41,12 +41,6 @@
   .value { min-width: 48px; text-align: right; font-size: 15px; opacity: 0.7; }
   input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--hud-color); }
   input[type="range"] { width: 40%; accent-color: var(--hud-color); }
-  #navRouteUrl {
-    width: 58%; min-width: 0; padding: 8px 10px; box-sizing: border-box;
-    background: #000; color: var(--hud-color);
-    border: 1px solid var(--hud-color-soft); border-radius: 8px;
-    font: inherit; font-size: 14px; text-align: right;
-  }
   .fontPreviews { display: flex; gap: 4px; flex-shrink: 0; }
   .fontPreviews button {
     margin: 0; width: 40px; height: 34px; padding: 0;
@@ -227,12 +221,6 @@
       <button type="button" data-drivingside="left">Left</button>
     </div>
   </div>
-  <h2>Navigation</h2>
-  <div class="row">
-    <span class="label">Routing server</span>
-    <input id="navRouteUrl" type="url" inputmode="url" autocomplete="off" placeholder="/valhalla/route" aria-label="Routing server URL">
-  </div>
-  <div class="note">Leave blank for /valhalla/route on this server.</div>
   <h2>Appearance</h2>
   <div class="row">
     <span class="label">Brightness</span>
@@ -316,7 +304,6 @@
   const showCamerasToggle = document.getElementById('showCamerasToggle');
   const showClockToggle = document.getElementById('showClockToggle');
   const showWeatherToggle = document.getElementById('showWeatherToggle');
-  const navRouteUrl = document.getElementById('navRouteUrl');
   let useMph = getSetting('hud.mph') === '1';
   let tempUnit = getSetting('hud.tempUnit') === 'f' ? 'f' : 'c';
   let clockFormat = getSetting('hud.clockFormat') === '12' ? '12' : '24';
@@ -341,7 +328,6 @@
   showCamerasToggle.checked = getSetting('hud.showCameras') !== '0';
   showClockToggle.checked = getSetting('hud.showClock') !== '0';
   showWeatherToggle.checked = getSetting('hud.showWeather') !== '0';
-  navRouteUrl.value = getSetting('hud.navRouteUrl') || '';
   let brightness = normalizeBrightness(getSetting('hud.dim'));
   dimRange.value = String(brightness);
 
@@ -526,10 +512,6 @@
 
   showWeatherToggle.addEventListener('change', () => {
     saveSetting('hud.showWeather', showWeatherToggle.checked ? '1' : '0');
-  });
-
-  navRouteUrl.addEventListener('change', () => {
-    saveSetting('hud.navRouteUrl', navRouteUrl.value.trim());
   });
 
   dimRange.addEventListener('input', () => {
