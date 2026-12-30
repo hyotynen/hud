@@ -2487,30 +2487,36 @@
     straight: 'M440-120v-567l-64 63-56-56 160-160 160 160-56 56-64-63v567h-80Z',
     'slight-right': 'M360-160v-303q0-16 6-30.5t17-25.5l201-201h-90v-80h226v226h-80v-90L440-464v304h-80Z',
     right: 'M280-160v-360q0-33 23.5-56.5T360-600h328l-64-64 56-56 160 160-160 160-56-56 64-64H360v360h-80Z',
-    'sharp-right': 'M240-120v-240q0-33 23.5-56.5T320-440h320v-248l-64 64-56-56 160-160 160 160-56 56-64-64v248q0 33-23.5 56.5T640-360H320v240h-80Z',
     'slight-left': 'M520-160v-304L320-664v90h-80v-226h226v80h-90l201 201q11 11 17 25.5t6 30.5v303h-80Z',
     left: 'M600-160v-360H272l64 64-56 56-160-160 160-160 56 56-64 64h328q33 0 56.5 23.5T680-520v360h-80Z',
-    'sharp-left': 'M640-120v-240H320q-33 0-56.5-23.5T240-440v-248l-64 64-56-56 160-160 160 160-56 56-64-64v248h320q33 0 56.5 23.5T720-360v240h-80Z',
     'uturn-right': 'M240-120v-480q0-100 70-170t170-70q100 0 170 70t70 170v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-66-47-113t-113-47q-66 0-113 47t-47 113v480h-80Z',
     'uturn-left': 'M640-120v-480q0-66-47-113t-113-47q-66 0-113 47t-47 113v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-100 70-170t170-70q100 0 170 70t70 170v480h-80Z',
     'roundabout-right': 'M280-120v-243q-88-14-144-81.5T80-600q0-100 70-170t170-70q88 0 155.5 56T557-640h170l-63-64 56-56 160 160-160 160-57-56 64-64H556q-29 0-51-19t-27-48q-10-58-54.5-95.5T320-760q-66 0-113 47t-47 113q0 59 37.5 103.5T293-442q29 5 48 27t19 51v244h-80Z',
     'roundabout-left': 'M600-120v-244q0-29 19-51t48-27q58-10 95.5-54.5T800-600q0-66-47-113t-113-47q-59 0-103.5 37.5T482-627q-5 29-27 48t-51 19H233l64 64-57 56L80-600l160-160 56 56-63 64h170q14-88 81.5-144T640-840q100 0 170 70t70 170q0 88-56 155.5T680-363v243h-80Z',
-    arrival: 'M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z'
+    arrival: 'M360-720h80v-80h-80v80Zm160 0v-80h80v80h-80ZM360-400v-80h80v80h-80Zm320-160v-80h80v80h-80Zm0 160v-80h80v80h-80Zm-160 0v-80h80v80h-80Zm160-320v-80h80v80h-80Zm-240 80v-80h80v80h-80ZM200-160v-640h80v80h80v80h-80v80h80v80h-80v320h-80Zm400-320v-80h80v80h-80Zm-160 0v-80h80v80h-80Zm-80-80v-80h80v80h-80Zm160 0v-80h80v80h-80Zm80-80v-80h80v80h-80Z'
   };
 
-  function maneuverArrowKind(maneuver) {
+  function navigationTrafficSide(lat, lon) {
+    if (Number.isFinite(lat) && Number.isFinite(lon)) return drivingSideAt(lat, lon);
+    return drivingSideMode === 'left' ? 'left' : 'right';
+  }
+
+  function maneuverArrowKind(maneuver, lat, lon) {
     if (!maneuver) return 'straight';
     if (isArrivalManeuver(maneuver)) return 'arrival';
+    const side = navigationTrafficSide(lat, lon);
+    const uturn = side === 'left' ? 'uturn-right' : 'uturn-left';
+    const roundabout = side === 'left' ? 'roundabout-right' : 'roundabout-left';
     const kinds = {
-      1: 'straight', 2: 'slight-right', 3: 'slight-left',
+      0: 'straight', 1: 'straight', 2: 'straight', 3: 'straight',
       7: 'straight', 8: 'straight',
-      9: 'slight-right', 10: 'right', 11: 'sharp-right',
-      12: 'uturn-left', 13: 'uturn-right', 14: 'uturn-left',
-      15: 'sharp-left', 16: 'left', 17: 'slight-left',
-      18: 'straight', 19: 'right', 20: 'left',
-      21: 'right', 22: 'left', 23: 'straight',
-      24: 'slight-right', 25: 'slight-left', 26: 'straight',
-      27: 'roundabout-right', 28: 'roundabout-right'
+      9: 'slight-right', 10: 'right', 11: 'right',
+      12: uturn, 13: uturn, 14: 'left', 15: 'left', 16: 'slight-left',
+      17: 'straight', 18: 'slight-right', 19: 'slight-left',
+      20: 'slight-right', 21: 'slight-left', 22: 'straight',
+      23: 'slight-right', 24: 'slight-left', 25: 'straight',
+      26: roundabout, 27: roundabout, 28: 'straight', 29: 'straight',
+      37: 'slight-right', 38: 'slight-left'
     };
     return kinds[maneuver.type] || 'straight';
   }
@@ -2560,7 +2566,7 @@
     navigation.guidanceDistM = next.startDistM - projection.distAlongM;
     navOverlay.classList.add('visible');
     navOverlay.classList.remove('arrived');
-    setNavigationArrow(maneuverArrowKind(next));
+    setNavigationArrow(maneuverArrowKind(next, lat, lon));
     navDistance.textContent = formatNavDistance(navigation.guidanceDistM);
     maybeRerouteNavigation(lat, lon);
   }

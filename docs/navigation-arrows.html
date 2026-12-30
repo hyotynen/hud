@@ -108,6 +108,10 @@
   .notice h3 { margin: 0 0 4px; color: var(--amber); font-size: 16px; }
   .notice p { margin: 0; color: #e5c98f; font-size: 14px; }
   .notice code { font-family: var(--mono); font-size: 12px; color: var(--amber); }
+  .notice.info { border-color: var(--line); background: #00ff660d; }
+  .notice.info .notice-icon { fill: var(--green); }
+  .notice.info h3 { color: var(--green); }
+  .notice.info p { color: var(--muted); }
 
   footer { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--muted); font-family: var(--mono); font-size: 11px; }
   footer a { color: inherit; }
@@ -137,7 +141,7 @@
       <p>Opaste piirtyy läpinäkyvään läpivalaistuun palkkiin minimapin alareunaan. Nuoli vaihtuu aina, kun seuraava käänne tai saapuminen lähestyy.</p>
       <p>Etäisyys näytetään metreinä tai kilometreinä, kun nopeusyksikkö on metric, ja jalkoina tai maileina, kun nopeusyksikkö on imperial.</p>
       <div class="stats">
-        <span class="stat">11 nuolta</span>
+        <span class="stat">8 nuolta</span>
         <span class="stat">Vain seuraava manööveri</span>
         <span class="stat">Ei erillisiä kuvatiedostoja</span>
       </div>
@@ -193,63 +197,39 @@
     <button type="button" class="arrow-card" data-title="Oikea" data-distance="90 m">
       <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-160v-360q0-33 23.5-56.5T360-600h328l-64-64 56-56 160 160-160 160-56-56 64-64H360v360h-80Z"/></svg>
       <h3>Oikea</h3>
-      <p>Käänny risteyksessä oikealle.</p>
-      <span class="when"><strong>Milloin:</strong> tavallinen käännös oikealle</span>
+      <p>Käänny risteyksessä oikealle, myös jyrkissä käännöksissä.</p>
+      <span class="when"><strong>Milloin:</strong> oikealle kääntyminen, jyrkkä oikea</span>
       <code>right</code>
     </button>
 
     <button type="button" class="arrow-card selected" data-title="Vasen" data-distance="220 m">
       <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M600-160v-360H272l64 64-56 56-160-160 160-160 56 56-64 64h328q33 0 56.5 23.5T680-520v360h-80Z"/></svg>
       <h3>Vasen</h3>
-      <p>Käänny risteyksessä vasemmalle.</p>
-      <span class="when"><strong>Milloin:</strong> tavallinen käännös vasemmalle</span>
+      <p>Käänny risteyksessä vasemmalle, myös jyrkissä käännöksissä.</p>
+      <span class="when"><strong>Milloin:</strong> vasemmalle kääntyminen, jyrkkä vasen</span>
       <code>left</code>
     </button>
 
-    <button type="button" class="arrow-card" data-title="Jyrkkä oikea" data-distance="70 m">
-      <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M240-120v-240q0-33 23.5-56.5T320-440h320v-248l-64 64-56-56 160-160 160 160-56 56-64-64v248q0 33-23.5 56.5T640-360H320v240h-80Z"/></svg>
-      <h3>Jyrkkä oikea</h3>
-      <p>Käänny jyrkästi oikealle.</p>
-      <span class="when"><strong>Milloin:</strong> jyrkkä käännös oikealle</span>
-      <code>sharp-right</code>
-    </button>
-
-    <button type="button" class="arrow-card" data-title="Jyrkkä vasen" data-distance="70 m">
-      <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M640-120v-240H320q-33 0-56.5-23.5T240-440v-248l-64 64-56-56 160-160 160 160-56 56-64-64v248h320q33 0 56.5 23.5T720-360v240h-80Z"/></svg>
-      <h3>Jyrkkä vasen</h3>
-      <p>Käänny jyrkästi vasemmalle.</p>
-      <span class="when"><strong>Milloin:</strong> jyrkkä käännös vasemmalle</span>
-      <code>sharp-left</code>
-    </button>
-
-    <button type="button" class="arrow-card" data-title="U-käännös oikealle" data-distance="120 m">
-      <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M240-120v-480q0-100 70-170t170-70q100 0 170 70t70 170v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-66-47-113t-113-47q-66 0-113 47t-47 113v480h-80Z"/></svg>
-      <h3>U-käännös oikealle</h3>
-      <p>Palaa takaisin oikean kautta.</p>
-      <span class="when"><strong>Milloin:</strong> U-käännös oikealle</span>
-      <code>uturn-right</code>
-    </button>
-
-    <button type="button" class="arrow-card" data-title="U-käännös vasemmalle" data-distance="120 m">
+    <button type="button" class="arrow-card" data-title="U-käännös" data-distance="120 m">
       <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M640-120v-480q0-66-47-113t-113-47q-66 0-113 47t-47 113v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-100 70-170t170-70q100 0 170 70t70 170v480h-80Z"/></svg>
-      <h3>U-käännös vasemmalle</h3>
-      <p>Palaa takaisin vasemman kautta.</p>
-      <span class="when"><strong>Milloin:</strong> U-käännös vasemmalle</span>
-      <code>uturn-left</code>
+      <h3>U-käännös</h3>
+      <p>Palaa takaisin. Nuoli peilautuu liikenteen puolen mukaan: oikeanpuoleisessa liikenteessä U-käännös näytetään vasemmalle.</p>
+      <span class="when"><strong>Milloin:</strong> U-käännös; kuvake kääntyy liikennepuolen mukaan</span>
+      <code>uturn-left / uturn-right</code>
     </button>
 
     <button type="button" class="arrow-card" data-title="Liikenneympyrä" data-distance="150 m">
-      <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-120v-243q-88-14-144-81.5T80-600q0-100 70-170t170-70q88 0 155.5 56T557-640h170l-63-64 56-56 160 160-160 160-57-56 64-64H556q-29 0-51-19t-27-48q-10-58-54.5-95.5T320-760q-66 0-113 47t-47 113q0 59 37.5 103.5T293-442q29 5 48 27t19 51v244h-80Z"/></svg>
+      <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M600-120v-244q0-29 19-51t48-27q58-10 95.5-54.5T800-600q0-66-47-113t-113-47q-59 0-103.5 37.5T482-627q-5 29-27 48t-51 19H233l64 64-57 56L80-600l160-160 56 56-63 64h170q14-88 81.5-144T640-840q100 0 170 70t70 170q0 88-56 155.5T680-363v243h-80Z"/></svg>
       <h3>Liikenneympyrä</h3>
-      <p>Saavu liikenneympyrään tai poistu siitä.</p>
-      <span class="when"><strong>Milloin:</strong> ympyrään tulo ja poistuminen</span>
-      <code>roundabout-right</code>
+      <p>Saavu liikenneympyrään tai poistu siitä. Kiertosuunta seuraa liikenteen puolta: oikeanpuoleisessa liikenteessä ympyrä kiertää vastapäivään.</p>
+      <span class="when"><strong>Milloin:</strong> ympyrään tulo ja poistuminen; kuvake peilautuu liikennepuolen mukaan</span>
+      <code>roundabout-left / roundabout-right</code>
     </button>
 
-    <button type="button" class="arrow-card" data-title="Saapuminen" data-distance="0 m">
-      <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z"/></svg>
+    <button type="button" class="arrow-card" data-title="Saapuminen" data-distance="Perillä">
+      <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M360-720h80v-80h-80v80Zm160 0v-80h80v80h-80ZM360-400v-80h80v80h-80Zm320-160v-80h80v80h-80Zm0 160v-80h80v80h-80Zm-160 0v-80h80v80h-80Zm160-320v-80h80v80h-80Zm-240 80v-80h80v80h-80ZM200-160v-640h80v80h80v80h-80v80h80v80h-80v320h-80Zm400-320v-80h80v80h-80Zm-160 0v-80h80v80h-80Zm-80-80v-80h80v80h-80Zm160 0v-80h80v80h-80Zm80-80v-80h80v80h-80Z"/></svg>
       <h3>Saapuminen</h3>
-      <p>Nuoli alas kertoo, että olet saapunut määränpäähän.</p>
+      <p>Ruutulippu kertoo, että olet saapunut määränpäähän. Symboli ei enää näytä peruuttamisnuolelta.</p>
       <span class="when"><strong>Milloin:</strong> määränpää saavutettu</span>
       <code>arrival</code>
     </button>
@@ -273,15 +253,15 @@
     <div class="step">
       <b>3</b>
       <h3>Saapuminen ja reitiltä poikkeaminen</h3>
-      <p>Määränpäässä nuoli vaihtuu saapumisnuoleksi. Jos ajat yli 60 metriä reitiltä yhtäjaksoisesti noin kolmen sekunnin ajan, HUD laskee uuden reitin nykyisestä sijainnista.</p>
+      <p>Määränpäässä nuoli vaihtuu ruutulipuksi. Jos ajat yli 60 metriä reitiltä yhtäjaksoisesti noin kolmen sekunnin ajan, HUD laskee uuden reitin nykyisestä sijainnista.</p>
     </div>
   </section>
 
-  <aside class="notice" role="note">
-    <svg class="notice-icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M440-440v-240h80v240h-80Zm0 160v-80h80v80h-80Zm40 200q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z"/></svg>
+  <aside class="notice info" role="note">
+    <svg class="notice-icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>
     <div>
-      <h3>Huomio nykyisestä toteutuksesta</h3>
-      <p>Nuolikuvakkeet ja niiden piirto ovat valmiit, mutta sovelluksen Valhalla-manööverityyppien taulukko on vanhentunut tyyppien 12–28 osalta. Esimerkiksi oikea U-käännös ja liikenneympyrä voivat siksi näkyä väärällä nuolella, kunnes taulukko päivitetään nykyiseen Valhalla-enumiin.</p>
+      <h3>Valinnan säännöt</h3>
+      <p>Jyrkät käännökset käyttävät tavallista oikea- tai vasen-nuolta. U-käännös ja liikenneympyrä peilautuvat kuljettajan liikennepuolen mukaan: oikeanpuoleisessa liikenteessä U-käännös näytetään vasemmalle ja ympyrä kiertää vastapäivään. Vasemmanpuoleisessa liikenteessä kuvakkeet ovat peilikuvia.</p>
     </div>
   </aside>
 
