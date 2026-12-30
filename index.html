@@ -1987,12 +1987,15 @@
   }
 
   function cameraMapApplies(el, heading, elements) {
-    if (heading === null || heading === undefined || isNaN(heading)) return true;
+    const hasHeading = heading !== null && heading !== undefined && !isNaN(heading);
     const list = elements || mapElements;
     const nearest = nearestWayToPoint(list, el.lat, el.lon);
     const cameraWayId = nearest && nearest.distance <= CAMERA_WAY_MAX_DISTANCE_M ? nearest.way.id : currentWayId;
     const dir = cameraDirectionInfo(el.tags || {}, list, el.lat, el.lon, cameraWayId);
-    return cameraDirectionDecision({ type: 'camera', lat: el.lat, lon: el.lon, dir, wayId: cameraWayId }, heading).ok;
+    const src = { type: 'camera', lat: el.lat, lon: el.lon, dir, wayId: cameraWayId };
+    if (!cameraDirectionDecision(src, hasHeading ? heading : null).ok) return false;
+    const side = cameraUntaggedSideDecision(src, el.lat, el.lon, heading, hasHeading);
+    return !side || side.ok;
   }
 
   function drawMap() {
@@ -3110,7 +3113,10 @@
   function cameraDirectionDecision(src, heading) {
     const arcs = cameraMonitoredArcs(src);
     const monitored = cameraMonitorHeadings(src);
-    if (heading === null || heading === undefined || isNaN(heading) || !arcs) {
+    if (heading === null || heading === undefined || isNaN(heading)) {
+      return { ok: !arcs, monitored, arcs, diff: null, reason: 'unknown' };
+    }
+    if (!arcs) {
       return { ok: true, monitored, arcs, diff: null, reason: 'unknown' };
     }
     let bestDiff = Infinity;
@@ -3130,6 +3136,16 @@
   function mapWayById(wayId) {
     if (wayId === null || wayId === undefined) return null;
     return mapElements.find(el => el.type === 'way' && el.id === wayId) || null;
+  }
+
+  function cameraWayOnewayOpposes(way, lat, lon, heading) {
+    if (!way || !way.tags) return false;
+    const oneway = String(way.tags.oneway || '').trim().toLowerCase();
+    if (!oneway || oneway === 'no' || oneway === 'false' || oneway === '0') return false;
+    if (oneway === 'reversible' || oneway === 'alternating') return false;
+    if (heading === null || heading === undefined || isNaN(heading)) return false;
+    const match = roadSegmentMatch(way, lat, lon, heading);
+    return !!match && match.alignment > 90;
   }
 
   function cameraWayLateralDecision(src, lat, lon, heading) {
@@ -3166,25 +3182,38 @@
     const px = ax + t * dx;
     const py = ay + t * dy;
     const rightM = (-px * dy + py * dx) / Math.hypot(dx, dy);
+    const oppositeWay = cameraWayOnewayOpposes(way, src.lat, src.lon, heading);
     return {
-      ok: rightM > 0,
+      ok: !oppositeWay && rightM > 0,
       rightM: Math.round(rightM * 10) / 10,
-      reason: rightM > 0 ? 'right' : 'left',
-      method: 'way'
+      reason: oppositeWay ? 'opposite_way' : (rightM > 0 ? 'right' : 'left'),
+      method: 'way',
+      oppositeWay
     };
   }
 
   function cameraUntaggedSideDecision(src, lat, lon, heading, hasHeading) {
     if (!ACTIVE_VARIANT.cameraUntaggedRightOnly) return null;
-    if (!src || src.type !== 'camera' || src.dir) return null;
-    if (!hasHeading || heading === null || heading === undefined || isNaN(heading)) return null;
-    if (!Number.isFinite(src.lat) || !Number.isFinite(src.lon) || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (!src || src.type !== 'camera') return null;
+    if (src.dir && src.dir.any) return null;
+    if (cameraMonitoredArcs(src)) return null;
     const trafficSide = drivingSideAt(lat, lon);
     const expectedLeft = trafficSide === 'left';
+    if (!hasHeading || heading === null || heading === undefined || isNaN(heading)) {
+      return {
+        ok: false,
+        rightM: null,
+        reason: 'unknown',
+        expected: expectedLeft ? 'left' : 'right',
+        trafficSide,
+        method: 'none'
+      };
+    }
+    if (!Number.isFinite(src.lat) || !Number.isFinite(src.lon) || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
     const wayDecision = cameraWayLateralDecision(src, lat, lon, heading);
     if (wayDecision) {
       return Object.assign({}, wayDecision, {
-        ok: expectedLeft ? wayDecision.rightM < 0 : wayDecision.rightM > 0,
+        ok: wayDecision.oppositeWay ? false : (expectedLeft ? wayDecision.rightM < 0 : wayDecision.rightM > 0),
         expected: expectedLeft ? 'left' : 'right',
         trafficSide
       });
@@ -3701,7 +3730,12 @@
       if (untaggedSide) {
         detail.untaggedSide = untaggedSide;
         if (!untaggedSide.ok) {
-          return { ok: false, reason: untaggedSide.trafficSide === 'left' ? 'camera_right_side' : 'camera_left_side', detail };
+          const sideReason = untaggedSide.reason === 'unknown'
+            ? 'camera_heading_unknown'
+            : untaggedSide.reason === 'opposite_way'
+              ? 'camera_opposite_way'
+              : untaggedSide.trafficSide === 'left' ? 'camera_right_side' : 'camera_left_side';
+          return { ok: false, reason: sideReason, detail };
         }
       }
       const dirKnown = src.dir && !src.dir.any && !(src.dir.relative && src.dir.wayBearing === null);
