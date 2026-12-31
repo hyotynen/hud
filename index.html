@@ -174,6 +174,17 @@
     width: clamp(56px, 18vmin, 88px); height: clamp(56px, 18vmin, 88px); flex: 0 0 auto;
     fill: var(--car-color); stroke: none; overflow: visible;
   }
+  #navRerouteSpinner {
+    width: clamp(56px, 18vmin, 88px); height: clamp(56px, 18vmin, 88px); flex: 0 0 auto;
+    display: none; fill: none; stroke: var(--car-color); stroke-width: 10; stroke-linecap: round;
+    animation: navRerouteSpin 0.9s linear infinite; transform-origin: 50% 50%;
+  }
+  #navOverlay.rerouting { justify-content: center; }
+  #navOverlay.rerouting #navArrow,
+  #navOverlay.rerouting #navText,
+  #navOverlay.rerouting #navDistance { display: none; }
+  #navOverlay.rerouting #navRerouteSpinner { display: block; }
+  @keyframes navRerouteSpin { to { transform: rotate(360deg); } }
   #navText { min-width: 0; flex: 1; display: flex; align-items: center; }
   #navDistance {
     color: var(--car-color);
@@ -220,7 +231,15 @@
   #navFavoritesList { display: flex; flex-direction: column; gap: 6px; }
   .navFavoriteRow { display: flex; gap: 6px; align-items: stretch; }
   .navFavoriteRow .navFavoriteSelect { flex: 1; min-width: 0; text-align: left; font-weight: 400; line-height: 1.25; }
+  .navFavoriteRow .navFavoriteRename { flex: 0 0 44px; padding: 10px 0; text-align: center; font-size: 16px; line-height: 1.25; }
   .navFavoriteRow .navFavoriteRemove { flex: 0 0 44px; padding: 10px 0; text-align: center; font-size: 18px; line-height: 1.25; }
+  .navFavoriteInput {
+    flex: 1; min-width: 0; padding: 8px 10px; box-sizing: border-box;
+    background: #000; color: var(--hud-color);
+    border: 1px solid var(--hud-color); border-radius: 8px;
+    font: inherit; font-size: 15px;
+  }
+  .navFavoriteRow .navFavoriteSave { flex: 0 0 auto; padding: 8px 10px; font-size: 13px; }
   .navFavoritesEmpty { font-size: 14px; opacity: 0.6; padding: 4px 0; }
   #navRouteInfo {
     display: none; margin-top: 10px; padding: 10px; font-size: 14px; line-height: 1.35;
@@ -321,6 +340,7 @@
     </svg>
     <div id="navOverlay" role="status" aria-live="polite">
       <svg id="navArrow" viewBox="0 -960 960 960" aria-hidden="true"><path d="M440-120v-567l-64 63-56-56 160-160 160 160-56 56-64-63v567h-80Z"/></svg>
+      <svg id="navRerouteSpinner" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" stroke-dasharray="150 89"></circle></svg>
       <div id="navText">
         <div id="navDistance"></div>
       </div>
@@ -2003,7 +2023,7 @@
     while (mapRoads.firstChild) mapRoads.removeChild(mapRoads.firstChild);
     const travelHeading = getTravelHeading(mapCenter.lat, mapCenter.lon);
     const hasTravelHeading = travelHeading !== null && !isNaN(travelHeading);
-    const highlightIds = roadHighlightWayIds(mapElements, currentWayId, mapCenter.lat, mapCenter.lon, travelHeading, drivenWayIds);
+    const highlightIds = navigation ? new Set() : roadHighlightWayIds(mapElements, currentWayId, mapCenter.lat, mapCenter.lon, travelHeading, drivenWayIds);
     let pointCount = 0;
     const visibleRadiusM = mapViewRadiusM * 1.35;
     outer: for (const el of mapElements) {
@@ -2145,6 +2165,71 @@
     return true;
   }
 
+  function renameFavoriteDestination(id, label) {
+    const text = String(label || '').trim();
+    if (!text) return false;
+    const favorite = navFavorites.find(item => item.id === id);
+    if (!favorite) return false;
+    if (favorite.label === text) {
+      renderNavFavorites();
+      return true;
+    }
+    const activeDestination = navigation && navigation.destination && favoriteKey(navigation.destination) === favorite.id;
+    favorite.label = text;
+    saveNavFavorites();
+    if (activeDestination) {
+      navigation.destination.label = text;
+      saveNavigationState();
+      renderNavRouteInfo();
+    } else {
+      renderNavFavorites();
+    }
+    return true;
+  }
+
+  function editFavoriteRow(row, favorite) {
+    while (row.firstChild) row.removeChild(row.firstChild);
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'navFavoriteInput';
+    input.value = favorite.label;
+    input.maxLength = 60;
+    input.placeholder = 'Short name';
+    input.setAttribute('aria-label', 'Favorite name');
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'navFavoriteSave';
+    save.textContent = 'Save';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'navFavoriteRemove';
+    cancel.textContent = '×';
+    cancel.setAttribute('aria-label', 'Cancel rename');
+    const commit = () => {
+      if (!renameFavoriteDestination(favorite.id, input.value)) {
+        input.focus();
+        return;
+      }
+      setNavStatus('Favorite renamed.');
+    };
+    save.addEventListener('click', commit);
+    cancel.addEventListener('click', () => renderNavFavorites());
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        commit();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        renderNavFavorites();
+      }
+    });
+    row.appendChild(input);
+    row.appendChild(save);
+    row.appendChild(cancel);
+    setTimeout(() => { input.focus(); input.select(); }, 0);
+  }
+
   function renderNavFavorites() {
     while (navFavoritesList.firstChild) navFavoritesList.removeChild(navFavoritesList.firstChild);
     if (!navFavorites.length) {
@@ -2161,6 +2246,12 @@
         select.className = 'navFavoriteSelect';
         select.textContent = favorite.label;
         select.addEventListener('click', () => selectNavDestination(favorite));
+        const rename = document.createElement('button');
+        rename.type = 'button';
+        rename.className = 'navFavoriteRename';
+        rename.textContent = '✎';
+        rename.setAttribute('aria-label', 'Rename favorite: ' + favorite.label);
+        rename.addEventListener('click', () => editFavoriteRow(row, favorite));
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'navFavoriteRemove';
@@ -2168,6 +2259,7 @@
         remove.setAttribute('aria-label', 'Remove favorite: ' + favorite.label);
         remove.addEventListener('click', () => removeFavoriteDestination(favorite.id));
         row.appendChild(select);
+        row.appendChild(rename);
         row.appendChild(remove);
         navFavoritesList.appendChild(row);
       }
@@ -2494,8 +2586,7 @@
     left: 'M600-160v-360H272l64 64-56 56-160-160 160-160 56 56-64 64h328q33 0 56.5 23.5T680-520v360h-80Z',
     'uturn-right': 'M240-120v-480q0-100 70-170t170-70q100 0 170 70t70 170v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-66-47-113t-113-47q-66 0-113 47t-47 113v480h-80Z',
     'uturn-left': 'M640-120v-480q0-66-47-113t-113-47q-66 0-113 47t-47 113v168l64-64 56 56-160 160-160-160 56-56 64 64v-168q0-100 70-170t170-70q100 0 170 70t70 170v480h-80Z',
-    'roundabout-right': 'M280-120v-243q-88-14-144-81.5T80-600q0-100 70-170t170-70q88 0 155.5 56T557-640h170l-63-64 56-56 160 160-160 160-57-56 64-64H556q-29 0-51-19t-27-48q-10-58-54.5-95.5T320-760q-66 0-113 47t-47 113q0 59 37.5 103.5T293-442q29 5 48 27t19 51v244h-80Z',
-    'roundabout-left': 'M600-120v-244q0-29 19-51t48-27q58-10 95.5-54.5T800-600q0-66-47-113t-113-47q-59 0-103.5 37.5T482-627q-5 29-27 48t-51 19H233l64 64-57 56L80-600l160-160 56 56-63 64h170q14-88 81.5-144T640-840q100 0 170 70t70 170q0 88-56 155.5T680-363v243h-80Z',
+    roundabout: 'M480 -800 V-920 L320 -760 l160 160 V-720 c132.4 0 240 107.6 240 240 0 40.4 -10 78.8 -28 112 l58.4 58.4 C781.6 -358.8 800 -417.2 800 -480 c0 -176.8 -143.2 -320 -320 -320 z m0 560 c-132.4 0 -240 -107.6 -240 -240 0 -40.4 10 -78.8 28 -112 L209.6 -650.4 C178.4 -601.2 160 -542.8 160 -480 c0 176.8 143.2 320 320 320 v120 l160 -160 -160 -160 v120 z',
     arrival: 'M360-720h80v-80h-80v80Zm160 0v-80h80v80h-80ZM360-400v-80h80v80h-80Zm320-160v-80h80v80h-80Zm0 160v-80h80v80h-80Zm-160 0v-80h80v80h-80Zm160-320v-80h80v80h-80Zm-240 80v-80h80v80h-80ZM200-160v-640h80v80h80v80h-80v80h80v80h-80v320h-80Zm400-320v-80h80v80h-80Zm-160 0v-80h80v80h-80Zm-80-80v-80h80v80h-80Zm160 0v-80h80v80h-80Zm80-80v-80h80v80h-80Z'
   };
 
@@ -2509,7 +2600,6 @@
     if (isArrivalManeuver(maneuver)) return 'arrival';
     const side = navigationTrafficSide(lat, lon);
     const uturn = side === 'left' ? 'uturn-right' : 'uturn-left';
-    const roundabout = side === 'left' ? 'roundabout-right' : 'roundabout-left';
     const kinds = {
       0: 'straight', 1: 'straight', 2: 'straight', 3: 'straight',
       7: 'straight', 8: 'straight',
@@ -2518,7 +2608,7 @@
       17: 'straight', 18: 'slight-right', 19: 'slight-left',
       20: 'slight-right', 21: 'slight-left', 22: 'straight',
       23: 'slight-right', 24: 'slight-left', 25: 'straight',
-      26: roundabout, 27: roundabout, 28: 'straight', 29: 'straight',
+      26: 'roundabout', 27: 'roundabout', 28: 'straight', 29: 'straight',
       37: 'slight-right', 38: 'slight-left'
     };
     return kinds[maneuver.type] || 'straight';
@@ -2541,8 +2631,18 @@
     return actionable[actionable.length - 1] || null;
   }
 
+  function setNavRerouting(rerouting) {
+    const active = !!rerouting;
+    navOverlay.classList.toggle('rerouting', active);
+    if (active) {
+      navOverlay.classList.add('visible');
+      navOverlay.classList.remove('arrived');
+    }
+  }
+
   function updateNavigation(lat, lon) {
     if (!navigation) return;
+    setNavRerouting(navigation.rerouting);
     const projection = projectOnRoute(lat, lon, navigation);
     const distanceToDestination = distM(lat, lon, navigation.destination.lat, navigation.destination.lon);
     navigation.currentDistM = projection.distAlongM;
@@ -2591,6 +2691,7 @@
     const destination = active.destination;
     active.rerouting = true;
     active.lastRerouteAt = now;
+    setNavRerouting(true);
     if (navPanel.classList.contains('visible')) setNavStatus('Rerouting…');
     fetchNavigationRoute({ lat, lon }, destination).then(data => {
       if (navigation !== active || active.cancelled) return;
@@ -2606,6 +2707,8 @@
       if (navigation === active && !active.cancelled) {
         active.rerouting = false;
         active.offRouteSince = Date.now();
+        setNavRerouting(false);
+        updateNavigation(lat, lon);
         if (navPanel.classList.contains('visible')) setNavStatus('Route failed. Routing is not available on this server.');
       }
     });
@@ -2765,7 +2868,7 @@
     navSessionRemove(NAV_SESSION_KEY);
     while (mapRoute.firstChild) mapRoute.removeChild(mapRoute.firstChild);
     while (mapDestination.firstChild) mapDestination.removeChild(mapDestination.firstChild);
-    navOverlay.classList.remove('visible', 'arrived');
+    navOverlay.classList.remove('visible', 'arrived', 'rerouting');
     navBtn.classList.remove('active');
     renderNavRouteInfo();
     setNavStatus('Route cleared.');
