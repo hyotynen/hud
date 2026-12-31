@@ -35,6 +35,7 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 - North-up and heading-up map modes.
 - Current-road highlighting that continues along connected real roads ahead and behind across OSM way boundaries.
 - Camera markers on the minimap using the same visual language as camera alerts.
+- Optional turn-by-turn navigation on the minimap, with address search, saved favorite destinations, a route line, destination marker, maneuver arrows, next-turn distance that follows the selected metric/imperial speed unit, and automatic rerouting after leaving the route. Active guidance is preserved when visiting settings.
 - High-contrast, distraction-reduced layout for landscape and portrait screens.
 
 ### Instrument panel
@@ -65,8 +66,8 @@ HUD is a browser-based, installable heads-up display for driving. It combines a 
 ### Privacy and diagnostics
 - No analytics, accounts, or telemetry.
 - HUD does not store a GPS trace.
-- Network requests are limited to map, sign, camera, and weather data providers.
-- Approximate coordinates are sent to those providers when data is requested.
+- Network requests are limited to map, sign, camera, weather, geocoding, and the configured routing server.
+- Approximate coordinates are sent to those providers when data is requested. Address search sends the typed query to a public geocoder (Photon with Nominatim fallback).
 
 ## Browser requirements
 
@@ -84,6 +85,26 @@ python3 -m http.server 8080
 ```
 
 Open `http://localhost:8080/`. For geolocation on a phone, serve the app over HTTPS.
+
+## Self-host HUD with optional Valhalla routing
+
+`server/install.sh` downloads the latest HUD app from its branch (`feature/navigation` until navigation is merged into `main`) and serves it with nginx in Docker. It can also run a self-hosted Valhalla routing server behind the same origin; choose whether to include routing when prompted. A web-only install skips Valhalla, map data, and the `/valhalla/` proxy. Rerunning the script updates the HUD app and container images while preserving or rebuilding routing data when enabled.
+
+Requirements: Linux with Docker and Docker Compose, plus `curl` and `tar`.
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/hyotynen/hud/feature/navigation/server/install.sh)"
+# or, from a checkout:
+server/install.sh
+```
+
+Prefix the one-liner with `sudo` if the current user cannot access Docker. The `bash -c` form keeps standard input attached to the terminal so the installer prompts work when copied directly from GitHub.
+
+The installer first asks whether to install routing features (Valhalla), then prompts for the install directory, HTTP port and bind address, and HUD version (defaulting to the `feature/navigation` branch; a release tag or another branch name can be entered instead). With routing enabled it also prompts for the Valhalla map data source, build options, and whether to update images. Pressing Enter accepts the defaults. On a fresh routing install it tries to detect the country from the public IP (ipinfo.io, with ifconfig.co as fallback) and suggests that country's Geofabrik PBF; if detection or lookup fails it falls back to Finland. Set `HUD_COUNTRY=XX` to override the detected country, `VALHALLA_TILE_URLS` to choose map data directly, or `HUD_ROUTING=False` to force a web-only install. The first Valhalla tile build can take a while.
+
+On rerun, the script reads the existing `.env` in the install directory, including the routing choice and HUD version. Set `HUD_VERSION` to override the app source for one run. Pass `--yes` to accept the existing settings and defaults for automation. The app is exposed at `http://<host>:8080/`. With routing enabled, nginx proxies `/valhalla/` to Valhalla and HUD uses the fixed `/valhalla/route` endpoint. Routing is enabled or disabled at server install time and is not configurable inside the HUD app.
+
+Browser geolocation requires HTTPS (or `localhost`); put an HTTPS reverse proxy in front of the published port for phone use.
 
 ## Install as an app
 
@@ -108,6 +129,7 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 ├── manifest.webmanifest    # Duplicate/legacy manifest
 ├── fonts/                  # Local WOFF2 fonts and OFL licenses
 ├── signs/                  # Warning, prohibition, and camera sign assets
+├── server/                 # Docker/Valhalla installer and server configuration
 ├── docs/screenshots/       # README screenshots
 ├── icon-*.png              # App icons
 ├── apple-touch-icon*.png   # Apple touch icons
@@ -128,6 +150,8 @@ The manifest uses relative URLs, so the app can be hosted at a domain root or in
 - **Road-sign warnings and prohibitions in Finland:** Väylävirasto/Fintraffic Digiroad WFS, with OpenStreetMap fallback.
 - **Finland source-selection boundary:** derived from OpenStreetMap data.
 - **Weather:** Open-Meteo.
+- **Routing:** Valhalla with OpenStreetMap PBF data (the server installer suggests the detected country's Geofabrik extract, falling back to Finland).
+- **Address search:** Photon (komoot) with OpenStreetMap Nominatim fallback.
 - **Left/right-hand traffic polygons:** derived from Natural Earth data.
 - **Road-sign artwork:** Väylävirasto / Finnish Transport Infrastructure Agency (CC0) and Wikimedia Commons public-domain Finnish prohibition-sign files.
 - **Fonts:** Orbitron, Archivo Black, Fredoka, Lora, DSEG7, Inter, Space Grotesk, and JetBrains Mono under the SIL Open Font License.
@@ -140,6 +164,8 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence
 - Public Overpass endpoints can be slow, rate-limited, or unavailable.
 - Camera and sign data is advisory and may not reflect temporary or newly installed signs.
 - Weather is informational and may lag real conditions.
+- Navigation requires HUD to be installed with routing features enabled so the `/valhalla/route` endpoint is available; address search requires a public geocoder and network access.
+- Route guidance and map data may be incomplete or inaccurate. Always follow posted signs and local traffic rules.
 - This release has no guarantee of fitness for navigation, legal, or safety-critical use.
 
 ## Licence
