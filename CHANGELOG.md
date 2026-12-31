@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 — 2026-12-31
+
+### Added
+- Added optional turn-by-turn navigation on the minimap with address search, saved favorite destinations, a route line, destination marker, maneuver guidance, and automatic rerouting.
+- Added a self-hosted server installer that serves HUD with nginx in Docker and can optionally run a Valhalla routing server behind the same origin.
+- The server installer supports a one-liner install, country-based Valhalla map data suggestions, web-only installs, and rerun updates.
+- Added navigation guidance icons from Google Material Symbols and updated third-party notices.
+
+### Changed
+- Road highlighting is hidden while navigation is active.
+- Rerouting replaces the guidance arrow and next-turn distance with an animated progress symbol until the new route is ready.
+- Roundabout guidance uses a generic ring-and-four-spokes symbol for both right-hand and left-hand traffic.
+- Saved favorite destinations can be renamed with a short custom label.
+- The server installer defaults to the `v0.2.0` release tag while still allowing another release tag or branch.
+- Unlit DSEG7 speed segments remain visible behind the active speed digits.
+
+### Fixed
+- Opposite-lane and untagged cameras no longer trigger warnings or minimap markers on the return leg.
+- Digiroad WFS signs are filtered by link road identity, geometry proximity, and bearing so signs from parallel or adjacent roads are excluded.
+
 ## 0.1.12 — 2026-12-28
 
 ### Added
